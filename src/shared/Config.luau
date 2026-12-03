@@ -13,6 +13,47 @@ Config.LaunchAngle = 40 -- degrees above the horizon
 Config.CoinsPerStud = 0.25 -- base coins for each stud of distance
 Config.FlightTimeout = 12 -- seconds before a throw is scored wherever it is
 
+-- The power meter swings up and down while you hold. Let go near the top
+-- for a PERFECT throw: it flies a bit farther and pays a bonus.
+Config.MeterSpeed = 0.9 -- full up-and-down swings per second
+Config.PerfectThreshold = 0.9 -- meter position (0-1) that counts as perfect
+Config.PerfectSpeedBonus = 1.12 -- launch speed multiplier for a perfect throw
+Config.PerfectCoinBonus = 1.5 -- coin multiplier for a perfect throw
+
+-- Colors used across the UI and the world, so the whole game feels like one style.
+Config.Theme = {
+	Yellow = Color3.fromRGB(255, 210, 63),
+	Orange = Color3.fromRGB(255, 122, 26),
+	Pink = Color3.fromRGB(255, 77, 141),
+	Purple = Color3.fromRGB(155, 92, 255),
+	Blue = Color3.fromRGB(47, 168, 255),
+	Green = Color3.fromRGB(61, 220, 132),
+	Ink = Color3.fromRGB(27, 27, 47),
+	White = Color3.fromRGB(255, 255, 255),
+}
+
+-- Distance zones painted on the field, each with its own color and name.
+Config.Zones = {
+	{ From = 0, Color = Color3.fromRGB(110, 200, 90), Name = "Backyard" },
+	{ From = 100, Color = Color3.fromRGB(255, 210, 63), Name = "Park" },
+	{ From = 300, Color = Color3.fromRGB(255, 140, 60), Name = "Town" },
+	{ From = 700, Color = Color3.fromRGB(255, 77, 141), Name = "City" },
+	{ From = 1500, Color = Color3.fromRGB(155, 92, 255), Name = "Mountains" },
+	{ From = 3000, Color = Color3.fromRGB(47, 168, 255), Name = "Ocean" },
+	{ From = 5500, Color = Color3.fromRGB(40, 40, 70), Name = "Space?!" },
+}
+
+-- Built-in Studio sounds so nothing needs uploading. Swap in your own
+-- sound IDs ("rbxassetid://123") from the Creator Store later.
+Config.Sounds = {
+	Throw = "rbxasset://sounds/swoosh.wav",
+	Land = "rbxasset://sounds/electronicpingshort.wav",
+	Perfect = "rbxasset://sounds/electronicpingshort.wav", -- played at a higher pitch
+	Buy = "rbxasset://sounds/electronicpingshort.wav",
+	Click = "rbxasset://sounds/button.wav",
+	Error = "rbxasset://sounds/uuhhh.mp3",
+}
+
 -- Strength upgrades --------------------------------------------------------
 
 Config.Strength = {

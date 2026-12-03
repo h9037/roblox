@@ -17,6 +17,7 @@ World.Build()
 -- Remotes -----------------------------------------------------------------
 -- Request: client -> server, (action: string, arg: any)
 -- State:   server -> client, full snapshot of that player's progress
+-- Launched: server -> client, the flying object (so the camera can follow it)
 -- Thrown:  server -> client, result of a throw (distance, coins)
 
 local remotes = Instance.new("Folder")
@@ -30,6 +31,9 @@ stateRemote.Parent = remotes
 local thrownRemote = Instance.new("RemoteEvent")
 thrownRemote.Name = "Thrown"
 thrownRemote.Parent = remotes
+local launchedRemote = Instance.new("RemoteEvent")
+launchedRemote.Name = "Launched"
+launchedRemote.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 local projectiles = Instance.new("Folder")
@@ -110,8 +114,12 @@ local function throw(player: Player, charge: any)
 	lastThrow[player] = now
 
 	-- Never trust the client's number: clamp it.
-	local power = if type(charge) == "number" and charge == charge then math.clamp(charge, 0, 1) else 0
-	power = Config.MinPower + (1 - Config.MinPower) * power
+	local meter = if type(charge) == "number" and charge == charge then math.clamp(charge, 0, 1) else 0
+	local perfect = meter >= Config.PerfectThreshold
+	local power = Config.MinPower + (1 - Config.MinPower) * meter
+	if perfect then
+		power *= Config.PerfectSpeedBonus
+	end
 
 	local item = Config.GetThrowable(data.Equipped) or Config.Throwables[1]
 	local look = root.CFrame.LookVector
@@ -128,12 +136,34 @@ local function throw(player: Player, charge: any)
 	ball.Color = item.Color
 	ball.Material = Enum.Material.SmoothPlastic
 	ball.CanQuery = false
+	ball.CustomPhysicalProperties = PhysicalProperties.new(2, 1, 0, 1, 100) -- no bounce
+
+	-- A colorful trail behind the throw that everyone can see.
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, item.Size / 2, 0)
+	a0.Parent = ball
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -item.Size / 2, 0)
+	a1.Parent = ball
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.6
+	trail.LightEmission = 0.6
+	trail.FaceCamera = true
+	trail.WidthScale = NumberSequence.new(1, 0)
+	trail.Transparency = NumberSequence.new(0.1, 1)
+	trail.Color = if perfect
+		then ColorSequence.new(Config.Theme.Yellow, Config.Theme.Pink)
+		else ColorSequence.new(Config.Theme.White, item.Color)
+	trail.Parent = ball
 	ball.CFrame = CFrame.new(origin)
 	ball.Parent = projectiles
 	ball:SetNetworkOwner(nil) -- the server simulates it, so clients can't fake a landing
 	ball.AssemblyLinearVelocity = direction * Config.LaunchSpeed(data.StrengthLevel) * power
 
 	data.TotalThrows += 1
+	launchedRemote:FireClient(player, ball, perfect)
 
 	local scored = false
 	local function score()
@@ -143,17 +173,26 @@ local function throw(player: Player, charge: any)
 		scored = true
 		local landed = ball.Position
 		local distance = Vector3.new(landed.X - origin.X, 0, landed.Z - origin.Z).Magnitude
-		local coins = math.floor(distance * Config.CoinsPerStud * item.Multiplier * coinMultiplier(player))
+		local bonus = if perfect then Config.PerfectCoinBonus else 1
+		local coins = math.floor(distance * Config.CoinsPerStud * item.Multiplier * coinMultiplier(player) * bonus)
 		local current = PlayerData.Get(player)
 		if current then
 			current.Coins += coins
+			local newBest = distance > current.BestThrow and current.TotalThrows > 1
 			if distance > current.BestThrow then
 				current.BestThrow = distance
 			end
-			thrownRemote:FireClient(player, { Distance = distance, Coins = coins, Position = landed })
+			thrownRemote:FireClient(player, {
+				Distance = distance,
+				Coins = coins,
+				Position = landed,
+				Perfect = perfect,
+				NewBest = newBest,
+			})
 			pushState(player)
 		end
 		ball.Anchored = true
+		trail.Enabled = false
 		task.delay(2, function()
 			ball:Destroy()
 		end)
@@ -165,7 +204,8 @@ local function throw(player: Player, charge: any)
 			return
 		end
 		ball.Touched:Connect(function(hit)
-			if hit:IsDescendantOf(character) or hit:IsDescendantOf(projectiles) then
+			local model = hit:FindFirstAncestorOfClass("Model")
+			if hit:IsDescendantOf(character) or hit:IsDescendantOf(projectiles) or (model and model:FindFirstChildOfClass("Humanoid")) then
 				return
 			end
 			score()

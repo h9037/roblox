@@ -1,7 +1,8 @@
 # Throw Simulator (working title)
 
-A Roblox throw-and-collect simulator. Hold to charge, release to throw, earn coins
-by distance, buy strength and better throwables. Progress saves between sessions.
+A Roblox throw-and-collect simulator. Hold to swing the power meter, let go in the
+yellow PERFECT zone for a bonus, earn coins by distance, buy strength and better
+throwables. Progress saves between sessions. Works on PC and phones (big THROW button).
 
 The code lives here in GitHub and syncs into Roblox Studio with [Rojo](https://rojo.space).
 Art, maps and anything you build by hand stays in Studio.
@@ -35,8 +36,10 @@ Art, maps and anything you build by hand stays in Studio.
    The scripts from `src/` appear in Studio and update whenever the files change.
 4. Press **Play** to test. Hold the left mouse button, let go to throw.
 
-To make saving work while testing in Studio: *Home > Game Settings > Security >
-Enable Studio Access to API Services*.
+To make saving work while testing in Studio: *Game Settings > Security >
+Enable Studio Access to API Services*. In newer Studio this is
+*File > Experience Settings > Security*, and the place must be published first
+(*File > Publish to Roblox*).
 
 ## Where things are
 
@@ -46,7 +49,9 @@ Enable Studio Access to API Services*.
 | `src/server/Main.server.luau` | ServerScriptService > Server > Main | Throwing, coins, shop, game passes (server decides everything). |
 | `src/server/PlayerData.luau` | ServerScriptService > Server > PlayerData | Loading and saving progress. |
 | `src/server/World.luau` | ServerScriptService > Server > World | Builds a placeholder throwing field until you build a real map. |
-| `src/client/Main.client.luau` | StarterPlayerScripts > Client > Main | On-screen buttons, power bar, coin popups. |
+| `src/client/Main.client.luau` | StarterPlayerScripts > Client > Main | Screen layout, shop, power meter, throw controls. |
+| `src/client/Ui.luau` | StarterPlayerScripts > Client > Ui | Cartoon button and animation helpers. |
+| `src/client/Effects.luau` | StarterPlayerScripts > Client > Effects | Sounds, screen shake, particles, chase camera. |
 
 ## Turning on the 2x Coins game pass
 

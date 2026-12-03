@@ -1,21 +1,28 @@
 --!strict
--- Client entry point: the on-screen UI and the hold-to-charge throw.
--- Hold the mouse button (or touch the screen) to charge, release to throw.
+-- Client entry point: the on-screen UI and the throw controls.
+-- PC: hold the left mouse button, let go when the swinging meter is in the
+-- PERFECT zone. Phone/tablet: same thing with the big THROW button.
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Ui = require(script.Parent.Ui)
+local Effects = require(script.Parent.Effects)
+local Theme = Config.Theme
+local make = Ui.make
+
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local requestRemote = remotes:WaitForChild("Request") :: RemoteEvent
 local stateRemote = remotes:WaitForChild("State") :: RemoteEvent
 local thrownRemote = remotes:WaitForChild("Thrown") :: RemoteEvent
+local launchedRemote = remotes:WaitForChild("Launched") :: RemoteEvent
 
 local player = Players.LocalPlayer
+local isTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 local state = {
 	Coins = 0,
@@ -26,274 +33,552 @@ local state = {
 	DoubleCoins = false,
 }
 
--- Small UI helpers --------------------------------------------------------------
-
-local function make(className: string, props: { [string]: any }, children: { Instance }?): any
-	local obj = Instance.new(className)
-	for k, v in props do
-		if k ~= "Parent" then
-			(obj :: any)[k] = v
-		end
-	end
-	for _, child in children or {} do
-		child.Parent = obj
-	end
-	if props.Parent then
-		obj.Parent = props.Parent
-	end
-	return obj
-end
-
-local function corner(r: number): UICorner
-	return make("UICorner", { CornerRadius = UDim.new(0, r) })
-end
-
-local function short(n: number): string
-	n = math.floor(n)
-	local units = { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
-	for _, u in units do
-		if n >= u[1] then
-			return (("%.1f%s"):format(n / u[1], u[2]):gsub("%.0", ""))
-		end
-	end
-	return tostring(n)
-end
-
--- Build the screen --------------------------------------------------------------
+-- Screen ---------------------------------------------------------------------------
 
 local gui = make("ScreenGui", {
 	Name = "GameUI",
 	ResetOnSpawn = false,
-	IgnoreGuiInset = false,
+	IgnoreGuiInset = true,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	Parent = player:WaitForChild("PlayerGui"),
 })
 
-local coinLabel = make("TextLabel", {
+-- Coin counter (top middle)
+local coinPill = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 12),
-	Size = UDim2.fromOffset(260, 52),
-	BackgroundColor3 = Color3.fromRGB(25, 30, 40),
-	BackgroundTransparency = 0.15,
-	TextColor3 = Color3.fromRGB(255, 215, 70),
-	Font = Enum.Font.GothamBlack,
-	TextScaled = true,
-	Text = "0 coins",
+	Position = UDim2.new(0.5, 0, 0, 50),
+	Size = UDim2.fromOffset(250, 60),
+	BackgroundColor3 = Theme.White,
 	Parent = gui,
-}, { corner(12), make("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
-
-local hint = make("TextLabel", {
-	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -64),
-	Size = UDim2.fromOffset(360, 26),
+}, { Ui.corner(30), Ui.stroke(4), Ui.gradient(Theme.Yellow) })
+make("TextLabel", {
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, -14, 0.5, 0),
+	Size = UDim2.fromOffset(72, 72),
+	BackgroundColor3 = Theme.White,
+	Text = "$",
+	Font = Ui.Font,
+	TextScaled = true,
+	TextColor3 = Theme.White,
+	Parent = coinPill,
+}, { Ui.corner(36), Ui.stroke(4), Ui.gradient(Theme.Orange), Ui.textStroke(3), Ui.padding(10) })
+local coinText = make("TextLabel", {
+	Position = UDim2.fromOffset(62, 6),
+	Size = UDim2.new(1, -76, 1, -12),
 	BackgroundTransparency = 1,
-	TextColor3 = Color3.new(1, 1, 1),
-	TextStrokeTransparency = 0.4,
-	Font = Enum.Font.GothamBold,
+	Font = Ui.Font,
 	TextScaled = true,
-	Text = "Hold to charge, release to throw!",
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.White,
+	Text = "0",
+	Parent = coinPill,
+}, { Ui.textStroke(3) })
+local bestText = make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 116),
+	Size = UDim2.fromOffset(220, 26),
+	BackgroundTransparency = 1,
+	Font = Ui.Font,
+	TextScaled = true,
+	TextColor3 = Theme.White,
+	Text = "Best: 0 studs",
 	Parent = gui,
-})
+}, { Ui.textStroke(2.5) })
 
-local powerBack = make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -28),
-	Size = UDim2.fromOffset(320, 26),
-	BackgroundColor3 = Color3.fromRGB(25, 30, 40),
-	BackgroundTransparency = 0.2,
-	Visible = false,
-	Parent = gui,
-}, { corner(8) })
-local powerFill = make("Frame", {
-	Size = UDim2.fromScale(0, 1),
-	BackgroundColor3 = Color3.fromRGB(80, 220, 120),
-	Parent = powerBack,
-}, { corner(8) })
-
-local side = make("Frame", {
-	AnchorPoint = Vector2.new(1, 0.5),
-	Position = UDim2.new(1, -12, 0.5, 0),
-	Size = UDim2.fromOffset(210, 0),
+-- Left menu
+local menu = make("Frame", {
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 16, 0.5, 0),
+	Size = UDim2.fromOffset(if isTouch then 84 else 104, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
 	Parent = gui,
-}, { make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
-
-local function button(text: string, color: Color3, order: number): TextButton
-	return make("TextButton", {
-		Size = UDim2.new(1, 0, 0, 52),
-		BackgroundColor3 = color,
-		TextColor3 = Color3.new(1, 1, 1),
-		Font = Enum.Font.GothamBold,
-		TextScaled = true,
-		Text = text,
-		LayoutOrder = order,
-		AutoButtonColor = true,
-		Parent = side,
-	}, { corner(10), make("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
-end
-
-local strengthButton = button("Strength", Color3.fromRGB(230, 110, 40), 1)
-local shopButton = button("Throwables", Color3.fromRGB(60, 120, 220), 2)
-local passButton = button("2x Coins", Color3.fromRGB(150, 70, 210), 3)
+}, { make("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }) })
+local menuSize = UDim2.new(1, 0, 0, if isTouch then 84 else 104)
+local shopButton = Ui.button({ Text = "SHOP", Color = Theme.Blue, Size = menuSize, Parent = menu, LayoutOrder = 1 })
+local passButton = Ui.button({ Text = "2x\nCOINS", Color = Theme.Purple, Size = menuSize, Parent = menu, LayoutOrder = 2 })
 passButton.Visible = Config.GamePasses.DoubleCoins ~= 0
 
-local shop = make("ScrollingFrame", {
+-- Upgrade button (bottom middle)
+local upgradeButton = Ui.button({
+	Text = "",
+	Color = Theme.Green,
+	Size = UDim2.fromOffset(if isTouch then 230 else 300, if isTouch then 70 else 82),
+	Parent = gui,
+})
+upgradeButton.AnchorPoint = Vector2.new(0.5, 1)
+upgradeButton.Position = UDim2.new(0.5, if isTouch then -70 else 0, 1, -18)
+upgradeButton.TextScaled = true
+local upgradeBadge = make("TextLabel", {
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.new(0, 340, 0.6, 0),
-	CanvasSize = UDim2.new(),
-	AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	ScrollBarThickness = 6,
-	BackgroundColor3 = Color3.fromRGB(25, 30, 40),
-	BackgroundTransparency = 0.05,
+	Position = UDim2.new(1, -6, 0, 6),
+	Size = UDim2.fromOffset(34, 34),
+	BackgroundColor3 = Theme.White,
+	Text = "!",
+	Font = Ui.Font,
+	TextScaled = true,
+	TextColor3 = Theme.White,
+	ZIndex = 3,
+	Parent = upgradeButton,
+}, { Ui.corner(17), Ui.stroke(3), Ui.gradient(Theme.Pink), Ui.textStroke(2), Ui.padding(4) })
+
+-- Mobile throw button
+local throwButton = Ui.button({ Text = "THROW!", Color = Theme.Pink, Size = UDim2.fromOffset(120, 120), Parent = gui })
+throwButton.AnchorPoint = Vector2.new(1, 1)
+throwButton.Position = UDim2.new(1, -24, 1, -110)
+throwButton.Visible = isTouch
+local throwCorner = throwButton:FindFirstChildOfClass("UICorner")
+if throwCorner then
+	throwCorner.CornerRadius = UDim.new(1, 0)
+end
+
+-- Power meter: a bar with a swinging needle and a PERFECT zone at the top end.
+local meter = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, if isTouch then -110 else -124),
+	Size = UDim2.fromOffset(380, 34),
+	BackgroundColor3 = Theme.Ink,
 	Visible = false,
 	Parent = gui,
+}, { Ui.corner(17), Ui.stroke(4) })
+make("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Theme.White,
+	Parent = meter,
 }, {
-	corner(12),
-	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-	make("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+	Ui.corner(17),
+	make("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Theme.Blue),
+			ColorSequenceKeypoint.new(0.5, Theme.Green),
+			ColorSequenceKeypoint.new(Config.PerfectThreshold - 0.001, Theme.Orange),
+			ColorSequenceKeypoint.new(Config.PerfectThreshold, Theme.Yellow),
+			ColorSequenceKeypoint.new(1, Theme.Yellow),
+		}),
+	}),
+})
+make("TextLabel", {
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, 0, 0, -4),
+	Size = UDim2.fromOffset(110, 26),
+	BackgroundTransparency = 1,
+	Font = Ui.Font,
+	TextScaled = true,
+	TextColor3 = Theme.Yellow,
+	Text = "PERFECT",
+	Parent = meter,
+}, { Ui.textStroke(3) })
+local needle = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0, 0.5),
+	Size = UDim2.new(0, 10, 1, 18),
+	BackgroundColor3 = Theme.White,
+	ZIndex = 2,
+	Parent = meter,
+}, { Ui.corner(5), Ui.stroke(3) })
+
+local hint = make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, if isTouch then -100 else -116),
+	Size = UDim2.fromOffset(440, 36),
+	BackgroundTransparency = 1,
+	Font = Ui.Font,
+	TextScaled = true,
+	TextColor3 = Theme.White,
+	Text = if isTouch then "Hold THROW, let go in the yellow!" else "Hold click, let go in the yellow!",
+	Parent = gui,
+}, { Ui.textStroke(3) })
+
+-- Center banner for PERFECT! and NEW BEST!
+local banner = make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.3),
+	Size = UDim2.fromOffset(520, 90),
+	BackgroundTransparency = 1,
+	Font = Ui.Font,
+	TextScaled = true,
+	TextColor3 = Theme.Yellow,
+	Text = "",
+	Visible = false,
+	ZIndex = 10,
+	Parent = gui,
+}, { Ui.textStroke(5) })
+
+-- Shop window ------------------------------------------------------------------------
+
+local shop = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.new(0, 560, 0.72, 0),
+	BackgroundColor3 = Theme.White,
+	Visible = false,
+	ZIndex = 5,
+	Parent = gui,
+}, {
+	Ui.corner(22),
+	Ui.stroke(5),
+	Ui.gradient(Color3.fromRGB(70, 120, 230)),
+	make("UISizeConstraint", { MaxSize = Vector2.new(560, 640) }),
+})
+make("TextLabel", {
+	Position = UDim2.fromOffset(20, 10),
+	Size = UDim2.new(1, -90, 0, 50),
+	BackgroundTransparency = 1,
+	Font = Ui.Font,
+	TextScaled = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.White,
+	Text = "THROWABLES",
+	ZIndex = 6,
+	Parent = shop,
+}, { Ui.textStroke(3.5) })
+local closeButton = Ui.button({ Text = "X", Color = Theme.Pink, Size = UDim2.fromOffset(52, 52), Parent = shop })
+closeButton.AnchorPoint = Vector2.new(1, 0)
+closeButton.Position = UDim2.new(1, -12, 0, 10)
+closeButton.ZIndex = 6
+local grid = make("ScrollingFrame", {
+	Position = UDim2.fromOffset(14, 72),
+	Size = UDim2.new(1, -28, 1, -86),
+	BackgroundTransparency = 1,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollBarThickness = 8,
+	ZIndex = 6,
+	Parent = shop,
+}, {
+	make("UIGridLayout", { CellSize = UDim2.fromOffset(160, 200), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+	Ui.padding(6),
 })
 
-local shopRows: { [string]: TextButton } = {}
-for i, item in Config.Throwables do
-	local row = make("TextButton", {
-		Size = UDim2.new(1, 0, 0, 48),
-		BackgroundColor3 = Color3.fromRGB(45, 52, 66),
-		TextColor3 = Color3.new(1, 1, 1),
-		Font = Enum.Font.GothamBold,
-		TextSize = 18,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		LayoutOrder = i,
-		Parent = shop,
-	}, { corner(8), make("UIPadding", { PaddingLeft = UDim.new(0, 12) }) })
-	row.Activated:Connect(function()
-		requestRemote:FireServer("BuyOrEquip", item.Id)
-	end)
-	shopRows[item.Id] = row
+-- A spinning 3D preview of each throwable inside its card.
+local function preview(item: Config.Throwable, parent: Instance): ViewportFrame
+	local vf = make("ViewportFrame", {
+		Position = UDim2.fromOffset(20, 8),
+		Size = UDim2.new(1, -40, 0, 88),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(200, 200, 200),
+		LightDirection = Vector3.new(-1, -1, -1),
+		ZIndex = 7,
+		Parent = parent,
+	})
+	local p = Instance.new("Part")
+	p.Shape = item.Shape
+	p.Size = Vector3.one * 2
+	p.Color = item.Color
+	p.Material = Enum.Material.SmoothPlastic
+	p.Anchored = true
+	p.CFrame = CFrame.Angles(0.4, 0.6, 0)
+	p.Parent = vf
+	local cam = Instance.new("Camera")
+	cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.6, 4.2), Vector3.zero)
+	cam.FieldOfView = 45
+	cam.Parent = vf
+	vf.CurrentCamera = cam
+	return vf
 end
 
--- Keep the UI in sync with the server's numbers -------------------------------------
+type Card = { Frame: Frame, Buy: TextButton, Viewport: ViewportFrame }
+local cards: { [string]: Card } = {}
+
+for i, item in Config.Throwables do
+	local card = make("Frame", {
+		BackgroundColor3 = Theme.White,
+		LayoutOrder = i,
+		ZIndex = 6,
+		Parent = grid,
+	}, { Ui.corner(16), Ui.stroke(3.5), Ui.gradient(Color3.fromRGB(245, 245, 255)) })
+	local vf = preview(item, card)
+	make("TextLabel", {
+		Position = UDim2.fromOffset(6, 98),
+		Size = UDim2.new(1, -12, 0, 26),
+		BackgroundTransparency = 1,
+		Font = Ui.Font,
+		TextScaled = true,
+		TextColor3 = Theme.Ink,
+		Text = item.Name,
+		ZIndex = 7,
+		Parent = card,
+	})
+	make("TextLabel", {
+		Position = UDim2.fromOffset(6, 124),
+		Size = UDim2.new(1, -12, 0, 20),
+		BackgroundTransparency = 1,
+		Font = Ui.Font,
+		TextScaled = true,
+		TextColor3 = Theme.Orange,
+		Text = "x" .. item.Multiplier .. " coins",
+		ZIndex = 7,
+		Parent = card,
+	})
+	local buy = Ui.button({ Text = "", Color = Theme.Green, Size = UDim2.new(1, -16, 0, 44), Parent = card })
+	buy.Position = UDim2.new(0, 8, 1, -52)
+	buy.ZIndex = 7
+	buy.Activated:Connect(function()
+		if state.Owned[item.Id] or state.Coins >= item.Price then
+			Effects.sound("Click")
+			requestRemote:FireServer("BuyOrEquip", item.Id)
+		else
+			Effects.sound("Error")
+			Ui.shake(buy)
+		end
+	end)
+	cards[item.Id] = { Frame = card, Buy = buy, Viewport = vf }
+end
+
+-- Slowly spin the previews while the shop is open.
+RunService.Heartbeat:Connect(function(dt)
+	if not shop.Visible then
+		return
+	end
+	for _, c in cards do
+		local p = c.Viewport:FindFirstChildOfClass("Part")
+		if p then
+			p.CFrame *= CFrame.Angles(0, dt * 1.2, 0)
+		end
+	end
+end)
+
+local function openShop(open: boolean)
+	if open then
+		shop.Visible = true
+		Ui.scaleOf(shop).Scale = 0.6
+		Ui.tween(Ui.scaleOf(shop), 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	else
+		Ui.tween(Ui.scaleOf(shop), 0.15, { Scale = 0.6 }).Completed:Wait()
+		shop.Visible = false
+	end
+end
+
+-- Keep everything in sync with the server -----------------------------------------------
+
+local shownCoins = 0
+local coinTarget = 0
 
 local function refresh()
-	coinLabel.Text = short(state.Coins) .. " coins"
+	coinTarget = state.Coins
+	bestText.Text = ("Best: %s studs"):format(Ui.short(state.BestThrow))
+
 	local level = state.StrengthLevel
-	if level >= Config.Strength.MaxLevel then
-		strengthButton.Text = ("Strength %d (max)"):format(level)
-	else
-		strengthButton.Text = ("Strength %d → %d\n%s coins"):format(level, level + 1, short(Config.StrengthCost(level)))
-	end
-	strengthButton.AutoButtonColor = state.Coins >= Config.StrengthCost(level)
-	strengthButton.BackgroundTransparency = if state.Coins >= Config.StrengthCost(level) then 0 else 0.4
-	passButton.Text = if state.DoubleCoins then "2x Coins: owned" else "2x Coins"
+	local cost = Config.StrengthCost(level)
+	local maxed = level >= Config.Strength.MaxLevel
+	local canAfford = not maxed and state.Coins >= cost
+	upgradeButton.Text = if maxed
+		then ("STRENGTH %d (MAX)"):format(level)
+		else ("STRENGTH UP  Lv %d\n$%s"):format(level + 1, Ui.short(cost))
+	Ui.setButtonColor(upgradeButton, if canAfford then Theme.Green else Color3.fromRGB(130, 140, 150))
+	upgradeBadge.Visible = canAfford
+
+	passButton.Text = if state.DoubleCoins then "2x\nOWNED" else "2x\nCOINS"
 
 	for _, item in Config.Throwables do
-		local row = shopRows[item.Id]
-		local label
+		local c = cards[item.Id]
 		if state.Equipped == item.Id then
-			label = "✔ " .. item.Name .. "  (equipped)"
+			c.Buy.Text = "EQUIPPED"
+			Ui.setButtonColor(c.Buy, Theme.Blue)
 		elseif state.Owned[item.Id] then
-			label = item.Name .. "  ×" .. item.Multiplier .. "  - equip"
+			c.Buy.Text = "EQUIP"
+			Ui.setButtonColor(c.Buy, Theme.Purple)
 		else
-			label = item.Name .. "  ×" .. item.Multiplier .. "  - " .. short(item.Price) .. " coins"
+			c.Buy.Text = "$" .. Ui.short(item.Price)
+			Ui.setButtonColor(c.Buy, if state.Coins >= item.Price then Theme.Green else Color3.fromRGB(130, 140, 150))
 		end
-		row.Text = label
-		row.BackgroundColor3 = if state.Equipped == item.Id
-			then Color3.fromRGB(40, 140, 80)
-			elseif state.Owned[item.Id] or state.Coins >= item.Price then Color3.fromRGB(45, 52, 66)
-			else Color3.fromRGB(35, 38, 46)
 	end
 end
 
+-- Roll the coin number up smoothly instead of jumping.
+RunService.RenderStepped:Connect(function(dt)
+	if math.abs(coinTarget - shownCoins) >= 1 then
+		shownCoins += (coinTarget - shownCoins) * math.clamp(dt * 8, 0, 1)
+		if math.abs(coinTarget - shownCoins) < 1 then
+			shownCoins = coinTarget
+		end
+		coinText.Text = Ui.short(shownCoins)
+	end
+end)
+
+-- The "!" badge bounces when an upgrade is affordable.
+task.spawn(function()
+	while true do
+		if upgradeBadge.Visible then
+			Ui.pop(upgradeBadge, 0.3)
+		end
+		task.wait(0.9)
+	end
+end)
+
+local firstState = true
 stateRemote.OnClientEvent:Connect(function(newState)
+	local oldLevel, oldEquipped = state.StrengthLevel, state.Equipped
+	local oldOwned = table.clone(state.Owned)
 	for k, v in newState do
 		(state :: any)[k] = v
 	end
+	if not firstState then
+		if state.StrengthLevel > oldLevel then
+			Effects.sound("Buy", 1.3)
+			Ui.pop(upgradeButton, 0.2)
+			Ui.pop(coinPill, 0.1)
+		end
+		for id in state.Owned do
+			if not oldOwned[id] then
+				Effects.sound("Buy", 1.5)
+				local c = cards[id]
+				if c then
+					Ui.pop(c.Frame, 0.25)
+				end
+			end
+		end
+		if state.Equipped ~= oldEquipped and cards[state.Equipped] then
+			Ui.pop(cards[state.Equipped].Frame, 0.12)
+		end
+	else
+		shownCoins = state.Coins
+		coinText.Text = Ui.short(shownCoins)
+	end
+	firstState = false
 	refresh()
 end)
 
-strengthButton.Activated:Connect(function()
-	requestRemote:FireServer("BuyStrength")
+-- Buttons ------------------------------------------------------------------------------
+
+upgradeButton.Activated:Connect(function()
+	if state.StrengthLevel < Config.Strength.MaxLevel and state.Coins >= Config.StrengthCost(state.StrengthLevel) then
+		requestRemote:FireServer("BuyStrength")
+	else
+		Effects.sound("Error")
+		Ui.shake(upgradeButton)
+	end
 end)
 shopButton.Activated:Connect(function()
-	shop.Visible = not shop.Visible
+	Effects.sound("Click")
+	openShop(not shop.Visible)
+end)
+closeButton.Activated:Connect(function()
+	Effects.sound("Click")
+	openShop(false)
 end)
 passButton.Activated:Connect(function()
+	Effects.sound("Click")
 	if Config.GamePasses.DoubleCoins ~= 0 and not state.DoubleCoins then
 		MarketplaceService:PromptGamePassPurchase(player, Config.GamePasses.DoubleCoins)
 	end
 end)
 
--- Floating "+coins" text where the throw landed -----------------------------------------
+-- Banners and throw results ---------------------------------------------------------------
+
+local bannerToken = 0
+local function showBanner(text: string, color: Color3)
+	bannerToken += 1
+	local token = bannerToken
+	banner.Text = text
+	banner.TextColor3 = color
+	banner.Visible = true
+	banner.Rotation = math.random(-6, 6)
+	local s = Ui.scaleOf(banner)
+	s.Scale = 0.3
+	Ui.tween(s, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+	task.delay(1.3, function()
+		if token == bannerToken then
+			Ui.tween(s, 0.2, { Scale = 0 }).Completed:Wait()
+			if token == bannerToken then
+				banner.Visible = false
+			end
+		end
+	end)
+end
+
+launchedRemote.OnClientEvent:Connect(function(ball: BasePart, perfect: boolean)
+	Effects.sound("Throw", if perfect then 1.2 else 1)
+	Effects.shake(if perfect then 1.2 else 0.5)
+	if perfect then
+		Effects.sound("Perfect", 1.8)
+		showBanner("PERFECT!", Theme.Yellow)
+	end
+	if ball then
+		Effects.follow(ball)
+	end
+end)
 
 thrownRemote.OnClientEvent:Connect(function(result)
-	local anchor = Instance.new("Part")
-	anchor.Anchored = true
-	anchor.CanCollide = false
-	anchor.CanQuery = false
-	anchor.Transparency = 1
-	anchor.Size = Vector3.one
-	anchor.Position = result.Position + Vector3.new(0, 4, 0)
-	anchor.Parent = workspace
-
-	local board = make("BillboardGui", {
-		Size = UDim2.fromOffset(240, 80),
-		AlwaysOnTop = true,
-		Parent = anchor,
-	})
-	make("TextLabel", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBlack,
-		TextScaled = true,
-		TextColor3 = Color3.fromRGB(255, 215, 70),
-		TextStrokeTransparency = 0.2,
-		Text = ("+%s\n%d studs"):format(short(result.Coins), math.floor(result.Distance)),
-		Parent = board,
-	})
-	TweenService:Create(anchor, TweenInfo.new(1.5), { Position = anchor.Position + Vector3.new(0, 8, 0) }):Play()
-	task.delay(1.6, function()
-		anchor:Destroy()
+	local big = result.Perfect or result.NewBest
+	Effects.stopFollow(0.9)
+	Effects.burst(result.Position, big)
+	Effects.shake(if big then 2 else 1)
+	Effects.sound("Land", if big then 1.4 else 1.1)
+	Effects.popup(
+		result.Position,
+		"+$" .. Ui.short(result.Coins),
+		("%d studs"):format(math.floor(result.Distance)),
+		if result.Perfect then Theme.Yellow else Theme.Green
+	)
+	Effects.coinRain(gui, coinPill, math.clamp(math.floor(result.Coins / 5), 3, 14))
+	task.delay(0.6, function()
+		Ui.pop(coinPill, 0.15)
 	end)
+	if result.NewBest then
+		task.delay(0.3, function()
+			showBanner("NEW BEST! " .. math.floor(result.Distance) .. " studs", Theme.Pink)
+		end)
+	end
 	hint.Visible = false
 end)
 
--- Hold to charge, release to throw ------------------------------------------------------
+-- Charging and throwing ---------------------------------------------------------------------
 
 local charging = false
 local chargeStart = 0
 local lastSent = 0
 
-local function isThrowInput(input: InputObject): boolean
-	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+-- The needle swings 0 -> 1 -> 0 -> 1 ... while you hold.
+local function meterValue(): number
+	local t = (os.clock() - chargeStart) * Config.MeterSpeed * 2
+	return 1 - math.abs((t % 2) - 1)
 end
 
-UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or not isThrowInput(input) or shop.Visible then
+local function startCharge()
+	if charging or shop.Visible or os.clock() - lastSent < Config.ThrowCooldown then
 		return
 	end
 	charging = true
-	chargeStart = os.clock()
-	powerBack.Visible = true
-end)
+	chargeStart = os.clock() -- the needle starts at the bottom
+	meter.Visible = true
+	Ui.pop(meter, 0.15)
+end
 
-UserInputService.InputEnded:Connect(function(input)
-	if not charging or not isThrowInput(input) then
+local function release()
+	if not charging then
 		return
 	end
 	charging = false
-	powerBack.Visible = false
-	local charge = math.clamp((os.clock() - chargeStart) / Config.MaxChargeTime, 0, 1)
-	if os.clock() - lastSent >= Config.ThrowCooldown then
-		lastSent = os.clock()
-		requestRemote:FireServer("Throw", charge)
+	meter.Visible = false
+	lastSent = os.clock()
+	requestRemote:FireServer("Throw", meterValue())
+end
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or isTouch then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		startCharge()
 	end
 end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		release()
+	end
+end)
+throwButton.MouseButton1Down:Connect(startCharge)
+throwButton.MouseButton1Up:Connect(release)
+throwButton.MouseLeave:Connect(release)
 
 RunService.RenderStepped:Connect(function()
 	if charging then
-		local charge = math.clamp((os.clock() - chargeStart) / Config.MaxChargeTime, 0, 1)
-		powerFill.Size = UDim2.fromScale(charge, 1)
-		powerFill.BackgroundColor3 = Color3.fromRGB(80, 220, 120):Lerp(Color3.fromRGB(240, 70, 60), charge)
+		local v = meterValue()
+		needle.Position = UDim2.fromScale(v, 0.5)
+		needle.BackgroundColor3 = if v >= Config.PerfectThreshold then Theme.Yellow else Theme.White
+	elseif hint.Visible then
+		hint.Rotation = math.sin(os.clock() * 3) * 2
 	end
 end)
 
