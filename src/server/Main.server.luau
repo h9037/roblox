@@ -17,7 +17,7 @@ World.Build()
 -- Remotes -----------------------------------------------------------------
 -- Request: client -> server, (action: string, arg: any)
 -- State:   server -> client, full snapshot of that player's progress
--- Launched: server -> client, the flying object (so the camera can follow it)
+-- Launched: server -> client, a throw just left your hand (perfect: boolean)
 -- Thrown:  server -> client, result of a throw (distance, coins)
 
 local remotes = Instance.new("Folder")
@@ -157,13 +157,16 @@ local function throw(player: Player, charge: any)
 		then ColorSequence.new(Config.Theme.Yellow, Config.Theme.Pink)
 		else ColorSequence.new(Config.Theme.White, item.Color)
 	trail.Parent = ball
+	ball.CollisionGroup = World.ProjectileGroup
+	ball:SetAttribute("OwnerId", player.UserId)
+	ball:SetAttribute("Perfect", perfect)
 	ball.CFrame = CFrame.new(origin)
 	ball.Parent = projectiles
 	ball:SetNetworkOwner(nil) -- the server simulates it, so clients can't fake a landing
 	ball.AssemblyLinearVelocity = direction * Config.LaunchSpeed(data.StrengthLevel) * power
 
 	data.TotalThrows += 1
-	launchedRemote:FireClient(player, ball, perfect)
+	launchedRemote:FireClient(player, perfect)
 
 	local scored = false
 	local function score()

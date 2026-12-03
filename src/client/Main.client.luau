@@ -487,15 +487,20 @@ local function showBanner(text: string, color: Color3)
 	end)
 end
 
-launchedRemote.OnClientEvent:Connect(function(ball: BasePart, perfect: boolean)
+launchedRemote.OnClientEvent:Connect(function(perfect: boolean)
 	Effects.sound("Throw", if perfect then 1.2 else 1)
 	Effects.shake(if perfect then 1.2 else 0.5)
 	if perfect then
 		Effects.sound("Perfect", 1.8)
 		showBanner("PERFECT!", Theme.Yellow)
 	end
-	if ball then
-		Effects.follow(ball)
+end)
+
+-- Follow our own throws: the server tags each one with who threw it.
+local projectiles = workspace:WaitForChild("Projectiles")
+projectiles.ChildAdded:Connect(function(child)
+	if child:IsA("BasePart") and child:GetAttribute("OwnerId") == player.UserId then
+		Effects.follow(child)
 	end
 end)
 

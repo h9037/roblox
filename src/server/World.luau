@@ -6,6 +6,7 @@
 -- unless Lighting already has a ColorCorrection effect in it).
 
 local Lighting = game:GetService("Lighting")
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -20,6 +21,16 @@ local MARKER_EVERY = 100
 local START_Z = 40 -- the field starts a little behind the spawn
 
 local rng = Random.new(7)
+
+-- Thrown objects ("Projectiles") fly through the glass barrier ("Barrier").
+local BARRIER_GROUP = "Barrier"
+World.ProjectileGroup = "Projectiles"
+for _, group in { BARRIER_GROUP, World.ProjectileGroup } do
+	if not PhysicsService:IsCollisionGroupRegistered(group) then
+		PhysicsService:RegisterCollisionGroup(group)
+	end
+end
+PhysicsService:CollisionGroupSetCollidable(BARRIER_GROUP, World.ProjectileGroup, false)
 
 local function part(props: { [string]: any }): BasePart
 	local className = props.ClassName or "Part"
@@ -53,27 +64,6 @@ local function zoneAt(distance: number)
 	return current
 end
 
-local function label(parent: Instance, text: string, color: Color3, size: Vector2, offset: Vector3)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(size.X, size.Y)
-	gui.StudsOffset = offset
-	gui.LightInfluence = 0
-	gui.MaxDistance = 1200
-	gui.Parent = parent
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.Text = text
-	t.TextScaled = true
-	t.Font = Enum.Font.FredokaOne
-	t.TextColor3 = color
-	t.Parent = gui
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 4
-	stroke.Color = Config.Theme.Ink
-	stroke.Parent = t
-end
-
 local function buildGround(field: Model)
 	-- One stretch of ground per zone, split so no part is too long.
 	for i, zone in Config.Zones do
@@ -99,35 +89,15 @@ local function buildGround(field: Model)
 			})
 			z += len
 		end
-		-- A big arch announces each new zone.
-		if zone.From > 0 then
-			for _, side in { -1, 1 } do
-				decor({
-					Name = "ArchPillar",
-					Size = Vector3.new(6, 40, 6),
-					Position = Vector3.new(side * (WIDTH / 2 - 6), 20, -zone.From),
-					Color = zone.Color,
-					Material = Enum.Material.SmoothPlastic,
-					Parent = field,
-				})
-			end
-			local beam = decor({
-				Name = "ArchBeam",
-				Size = Vector3.new(WIDTH, 6, 6),
-				Position = Vector3.new(0, 42, -zone.From),
-				Color = zone.Color,
-				Material = Enum.Material.Neon,
-				Parent = field,
-			})
-			label(beam, zone.Name, Config.Theme.White, Vector2.new(60, 14), Vector3.new(0, 12, 0))
-		end
 	end
 end
 
 local function buildMarkers(field: Model)
+	-- A line across the field every 100 studs, with one sign hovering over
+	-- its middle showing the distance in that zone's color.
 	for z = MARKER_EVERY, FIELD_LENGTH - MARKER_EVERY, MARKER_EVERY do
 		local zone = zoneAt(z)
-		decor({
+		local line = decor({
 			Name = "Line",
 			Size = Vector3.new(WIDTH, 0.2, 2),
 			Position = Vector3.new(0, 0.1, -z),
@@ -135,16 +105,37 @@ local function buildMarkers(field: Model)
 			Material = Enum.Material.SmoothPlastic,
 			Parent = field,
 		})
-		for _, side in { -1, 1 } do
-			local post = decor({
-				Name = "Marker",
-				Size = Vector3.new(2, 10, 2),
-				Position = Vector3.new(side * (WIDTH / 2 - 4), 5, -z),
-				Color = zone.Color,
-				Parent = field,
-			})
-			label(post, tostring(z), Config.Theme.White, Vector2.new(16, 8), Vector3.new(0, 9, 0))
-		end
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "DistanceSign"
+		gui.Size = UDim2.fromScale(26, 11)
+		gui.StudsOffset = Vector3.new(0, 22, 0)
+		gui.LightInfluence = 0
+		gui.MaxDistance = 2500
+		gui.Parent = line
+		local board = Instance.new("TextLabel")
+		board.Size = UDim2.fromScale(1, 1)
+		board.BackgroundColor3 = zone.Color
+		board.Text = tostring(z)
+		board.TextScaled = true
+		board.Font = Enum.Font.FredokaOne
+		board.TextColor3 = Config.Theme.White
+		board.Parent = gui
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.25, 0)
+		corner.Parent = board
+		local outline = Instance.new("UIStroke")
+		outline.Thickness = 4
+		outline.Color = Config.Theme.Ink
+		outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		outline.Parent = board
+		local textOutline = Instance.new("UIStroke")
+		textOutline.Thickness = 3
+		textOutline.Color = Config.Theme.Ink
+		textOutline.Parent = board
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0.12, 0)
+		pad.PaddingBottom = UDim.new(0.12, 0)
+		pad.Parent = board
 	end
 end
 
@@ -238,7 +229,7 @@ local function buildLaunchPad(field: Model)
 	spawn.Duration = 0
 	spawn.Parent = field
 	-- An arrow pointing the way to throw.
-	local arrow = decor({
+	decor({
 		Name = "Arrow",
 		Size = Vector3.new(8, 0.3, 26),
 		Position = Vector3.new(0, 0.2, -22),
@@ -246,7 +237,39 @@ local function buildLaunchPad(field: Model)
 		Material = Enum.Material.Neon,
 		Parent = field,
 	})
-	label(arrow, "THROW THIS WAY!", Config.Theme.Yellow, Vector2.new(40, 8), Vector3.new(0, 10, 0))
+
+	-- Glass walls around the launch pad keep players from walking onto the
+	-- field. Thrown objects pass straight through them (see collision groups).
+	local PEN_HALF_X, PEN_FRONT, PEN_BACK, PEN_HEIGHT = 18, 4, 38, 14
+	local penDepth = PEN_BACK - PEN_FRONT
+	local walls = {
+		{ Size = Vector3.new(PEN_HALF_X * 2, PEN_HEIGHT, 1), Pos = Vector3.new(0, PEN_HEIGHT / 2, PEN_FRONT) },
+		{ Size = Vector3.new(PEN_HALF_X * 2, PEN_HEIGHT, 1), Pos = Vector3.new(0, PEN_HEIGHT / 2, PEN_BACK) },
+		{ Size = Vector3.new(1, PEN_HEIGHT, penDepth), Pos = Vector3.new(-PEN_HALF_X, PEN_HEIGHT / 2, PEN_FRONT + penDepth / 2) },
+		{ Size = Vector3.new(1, PEN_HEIGHT, penDepth), Pos = Vector3.new(PEN_HALF_X, PEN_HEIGHT / 2, PEN_FRONT + penDepth / 2) },
+	}
+	for _, w in walls do
+		part({
+			Name = "Barrier",
+			Size = w.Size,
+			Position = w.Pos,
+			Color = Color3.fromRGB(180, 230, 255),
+			Material = Enum.Material.Glass,
+			Transparency = 0.75,
+			CanTouch = false,
+			CanQuery = false,
+			CollisionGroup = BARRIER_GROUP,
+			Parent = field,
+		})
+		decor({
+			Name = "BarrierRail",
+			Size = Vector3.new(w.Size.X + 0.4, 0.8, w.Size.Z + 0.4),
+			Position = w.Pos + Vector3.new(0, PEN_HEIGHT / 2, 0),
+			Color = Config.Theme.Pink,
+			Material = Enum.Material.Neon,
+			Parent = field,
+		})
+	end
 end
 
 local function setupLighting()

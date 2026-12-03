@@ -64,15 +64,21 @@ RunService:BindToRenderStep("ThrowCamera", Enum.RenderPriority.Camera.Value + 1,
 	end
 	local target = followTarget
 	if target and target.Parent and os.clock() < followUntil then
+		-- Take over the camera completely while the throw is in the air.
+		if camera.CameraType ~= Enum.CameraType.Scriptable then
+			camera.CameraType = Enum.CameraType.Scriptable
+		end
 		-- Chase cam: sit above and behind the throw, looking at it.
 		local pos = target.Position
 		local goal = CFrame.lookAt(pos + Vector3.new(28, 16, 40), pos)
 		local from = followCF or camera.CFrame
-		followCF = from:Lerp(goal, math.clamp(dt * 6, 0, 1))
+		followCF = from:Lerp(goal, math.clamp(dt * 8, 0, 1))
 		camera.CFrame = followCF :: CFrame
 	elseif target then
+		-- Hand the camera back to the player.
 		followTarget = nil
 		followCF = nil
+		camera.CameraType = Enum.CameraType.Custom
 	end
 	if shakeAmount > 0.01 then
 		local r = shakeAmount
