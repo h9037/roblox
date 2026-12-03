@@ -75,6 +75,12 @@ function PlayerData.Load(player: Player): Data
 				saved = value
 				break
 			end
+			if tostring(value):find("Studio") then
+				-- API access is off in Studio: don't keep retrying, just play without saving.
+				warn("[PlayerData] Studio API access is off, progress will not save this session.")
+				store = nil
+				break
+			end
 			warn(("[PlayerData] Load failed for %s (try %d): %s"):format(player.Name, attempt, tostring(value)))
 			task.wait(attempt)
 		end
