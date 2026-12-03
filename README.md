@@ -1,0 +1,61 @@
+# Throw Simulator (working title)
+
+A Roblox throw-and-collect simulator. Hold to charge, release to throw, earn coins
+by distance, buy strength and better throwables. Progress saves between sessions.
+
+The code lives here in GitHub and syncs into Roblox Studio with [Rojo](https://rojo.space).
+Art, maps and anything you build by hand stays in Studio.
+
+## One-time setup (about 15 minutes)
+
+1. **Install the basics**
+   - [Visual Studio Code](https://code.visualstudio.com/) (a text editor for the code).
+   - [GitHub Desktop](https://desktop.github.com/) (the easiest way to download and upload this repo).
+2. **Download this repo**: in GitHub Desktop choose *File > Clone repository*, pick this repo, and note the folder it saves to.
+3. **Install Rokit** (it installs Rojo for you):
+   - Windows: open PowerShell and run
+     `Invoke-RestMethod https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.ps1 | Invoke-Expression`
+   - Mac: open Terminal and run
+     `curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash`
+   - Close and reopen the terminal afterwards.
+4. **Install Rojo and its Studio plugin**: in a terminal, go into the repo folder (`cd` followed by the folder path) and run:
+   ```
+   rokit install
+   rojo plugin install
+   ```
+   (You can also get the plugin from the [Creator Store](https://create.roblox.com/store/asset/13916111004/Rojo).)
+5. **Optional VS Code extensions**: "Rojo - Roblox Studio Sync" and "Luau Language Server".
+
+## Every time you work on the game
+
+1. In a terminal in the repo folder, run `rojo serve` and leave it running.
+2. Open Roblox Studio. The first time, start a new **Baseplate** place and save it
+   (File > Save to Roblox) so it becomes your game.
+3. In Studio go to the **Plugins** tab, click **Rojo**, then **Connect**.
+   The scripts from `src/` appear in Studio and update whenever the files change.
+4. Press **Play** to test. Hold the left mouse button, let go to throw.
+
+To make saving work while testing in Studio: *Home > Game Settings > Security >
+Enable Studio Access to API Services*.
+
+## Where things are
+
+| Folder | Shows up in Studio as | What it does |
+|---|---|---|
+| `src/shared/Config.luau` | ReplicatedStorage > Shared > Config | All prices, speeds and rewards. Balance the game here. |
+| `src/server/Main.server.luau` | ServerScriptService > Server > Main | Throwing, coins, shop, game passes (server decides everything). |
+| `src/server/PlayerData.luau` | ServerScriptService > Server > PlayerData | Loading and saving progress. |
+| `src/server/World.luau` | ServerScriptService > Server > World | Builds a placeholder throwing field until you build a real map. |
+| `src/client/Main.client.luau` | StarterPlayerScripts > Client > Main | On-screen buttons, power bar, coin popups. |
+
+## Turning on the 2x Coins game pass
+
+1. Publish the game, then in the [Creator Hub](https://create.roblox.com/dashboard/creations)
+   open it and go to *Monetization > Passes* and create a pass.
+2. Copy its ID into `Config.GamePasses.DoubleCoins` in `src/shared/Config.luau`.
+   The button appears in game automatically.
+
+## Building your own map
+
+Build anything you like in Studio and put it in a Model named `ThrowField` in Workspace.
+The placeholder field is then skipped. Keep a SpawnLocation facing the direction players should throw.

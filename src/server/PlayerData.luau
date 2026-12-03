@@ -1,0 +1,115 @@
+--!strict
+-- Loads, holds and saves each player's progress.
+-- In Studio, saving only works if you turn on
+-- Game Settings > Security > "Enable Studio Access to API Services".
+
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+export type Data = {
+	Coins: number,
+	StrengthLevel: number,
+	Owned: { [string]: boolean },
+	Equipped: string,
+	BestThrow: number,
+	TotalThrows: number,
+}
+
+local PlayerData = {}
+
+local store: DataStore? = nil
+local ok, result = pcall(function()
+	return DataStoreService:GetDataStore(Config.DataStoreName)
+end)
+if ok then
+	store = result
+else
+	warn("[PlayerData] DataStore unavailable, progress will not save:", result)
+end
+
+local cache: { [Player]: Data } = {}
+
+local function defaultData(): Data
+	return {
+		Coins = 0,
+		StrengthLevel = 1,
+		Owned = { Pebble = true },
+		Equipped = "Pebble",
+		BestThrow = 0,
+		TotalThrows = 0,
+	}
+end
+
+-- Fill in any fields missing from older saves so new features never crash.
+local function reconcile(saved: any): Data
+	local data = defaultData()
+	if type(saved) ~= "table" then
+		return data
+	end
+	for key, value in saved do
+		if (data :: any)[key] ~= nil and typeof(value) == typeof((data :: any)[key]) then
+			(data :: any)[key] = value
+		end
+	end
+	data.Owned.Pebble = true
+	if not data.Owned[data.Equipped] or not Config.GetThrowable(data.Equipped) then
+		data.Equipped = "Pebble"
+	end
+	return data
+end
+
+local function key(player: Player): string
+	return "u_" .. player.UserId
+end
+
+function PlayerData.Load(player: Player): Data
+	local saved = nil
+	if store then
+		for attempt = 1, 3 do
+			local success, value = pcall(function()
+				return (store :: DataStore):GetAsync(key(player))
+			end)
+			if success then
+				saved = value
+				break
+			end
+			warn(("[PlayerData] Load failed for %s (try %d): %s"):format(player.Name, attempt, tostring(value)))
+			task.wait(attempt)
+		end
+	end
+	local data = reconcile(saved)
+	cache[player] = data
+	return data
+end
+
+function PlayerData.Get(player: Player): Data?
+	return cache[player]
+end
+
+function PlayerData.Save(player: Player)
+	local data = cache[player]
+	if not data or not store then
+		return
+	end
+	local success, err = pcall(function()
+		(store :: DataStore):SetAsync(key(player), data, { player.UserId })
+	end)
+	if not success then
+		warn(("[PlayerData] Save failed for %s: %s"):format(player.Name, tostring(err)))
+	end
+end
+
+function PlayerData.Release(player: Player)
+	PlayerData.Save(player)
+	cache[player] = nil
+end
+
+function PlayerData.SaveAll()
+	for player in cache do
+		task.spawn(PlayerData.Save, player)
+	end
+end
+
+return PlayerData
