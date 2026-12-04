@@ -81,14 +81,30 @@ function Ui.pop(obj: GuiObject, amount: number?)
 	Ui.tween(s, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 end
 
+-- "Can't do that" wiggle: a quick side-to-side nudge (no rotation).
+-- Safe to spam: it always snaps back to the original spot.
+local shaking: { [GuiObject]: { Base: UDim2, Token: number } } = {}
 function Ui.shake(obj: GuiObject)
-	local start = obj.Rotation
+	local info = shaking[obj]
+	if not info then
+		info = { Base = obj.Position, Token = 0 }
+		shaking[obj] = info
+	end
+	info.Token += 1
+	local token = info.Token
+	local base = info.Base
 	task.spawn(function()
-		for _, r in { -8, 8, -5, 5, 0 } do
-			obj.Rotation = start + r
+		for _, dx in { -7, 7, -4, 4, 0 } do
+			if info.Token ~= token then
+				return -- a newer shake took over
+			end
+			obj.Position = base + UDim2.fromOffset(dx, 0)
 			task.wait(0.04)
 		end
-		obj.Rotation = start
+		if info.Token == token then
+			obj.Position = base
+			shaking[obj] = nil
+		end
 	end)
 end
 
