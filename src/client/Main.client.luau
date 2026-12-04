@@ -1181,6 +1181,13 @@ local function release()
 	charging = false
 	meter.Visible = false
 	lastSent = os.clock()
+	-- Turn to face down the field so the throw looks right (it always goes straight).
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		local p = root.Position
+		root.CFrame = CFrame.lookAt(p, p + Vector3.new(0, 0, -1))
+	end
 	busy = true
 	busySince = os.clock()
 	requestRemote:FireServer("Throw", meterValue())

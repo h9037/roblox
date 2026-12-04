@@ -224,9 +224,9 @@ local function throw(player: Player, charge: any)
 	end
 
 	local item = Config.GetThrowable(data.Equipped) or Config.Throwables[1]
-	local look = root.CFrame.LookVector
-	local flat = Vector3.new(look.X, 0, look.Z)
-	flat = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(0, 0, -1)
+	-- Always straight down the field (it runs along -Z), whichever way the
+	-- player is facing, so throws can't fly off the side of the map.
+	local flat = Vector3.new(0, 0, -1)
 	local angle = math.rad(Config.LaunchAngle)
 	local direction = flat * math.cos(angle) + Vector3.new(0, math.sin(angle), 0)
 	local origin = root.Position + flat * 3 + Vector3.new(0, 2, 0)
