@@ -67,6 +67,13 @@ Enable Studio Access to API Services*. In newer Studio this is
    - `ExtraPetSlots`: lets players have 2 more pets out at once (5 instead of 3).
    Each button appears in game as soon as its ID is filled in.
 
+## Turning on coin packs (developer products)
+
+1. In the Creator Hub, open the game and go to *Monetization > Developer Products*, then create one product per pack.
+2. Paste each ID into `Config.CoinPacks` in `src/shared/Config.luau`.
+   A green "+" appears next to the coin counter once any ID is filled in.
+   Each pack gives coins worth a few strength upgrades at the player's current level, so it stays useful all game.
+
 ## Building your own map
 
 Build anything you like in Studio and put it in a Model named `ThrowField` in Workspace.

@@ -540,6 +540,37 @@ requestRemote.OnServerEvent:Connect(function(player: Player, action: any, arg: a
 	end
 end)
 
+-- Coin packs: Roblox calls this after a Robux purchase and keeps retrying
+-- until we say it's granted, so save first and remember the receipt.
+MarketplaceService.ProcessReceipt = function(receipt)
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local data = player and PlayerData.Get(player)
+	if not player or not data then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local purchaseId = tostring(receipt.PurchaseId)
+	if table.find(data.Receipts, purchaseId) then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	local pack = nil
+	for _, p in Config.CoinPacks do
+		if p.ProductId ~= 0 and p.ProductId == receipt.ProductId then
+			pack = p
+		end
+	end
+	if not pack then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	data.Coins += Config.CoinPackAmount(pack, data.StrengthLevel)
+	table.insert(data.Receipts, purchaseId)
+	while #data.Receipts > 50 do
+		table.remove(data.Receipts, 1)
+	end
+	PlayerData.Save(player)
+	pushState(player)
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, purchased: boolean)
 	if not purchased then
 		return

@@ -156,6 +156,20 @@ Config.AutoThrowMax = 0.92
 
 Config.DoubleCoinsMultiplier = 2
 
+-- Coin packs (developer products: can be bought again and again).
+-- Create each one in the Creator Hub under Monetization > Developer Products
+-- and paste its ID here. The coins grow with the player's strength level so
+-- a pack is always worth having. The shop button hides while all IDs are 0.
+Config.CoinPacks = {
+	{ Name = "Pile of Coins", ProductId = 0, Strength = 3 }, -- worth ~3 strength upgrades
+	{ Name = "Bag of Coins", ProductId = 0, Strength = 12 },
+	{ Name = "Vault of Coins", ProductId = 0, Strength = 40 },
+}
+
+function Config.CoinPackAmount(pack: { Strength: number }, strengthLevel: number): number
+	return math.floor(math.max(1000, Config.StrengthCost(strengthLevel)) * pack.Strength)
+end
+
 -- Rebirth -----------------------------------------------------------------
 -- Reset coins, strength and throwables for a permanent boost. Each rebirth
 -- needs a higher strength level than the last.

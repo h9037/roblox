@@ -515,6 +515,35 @@ local dailyClaim = Ui.button({ Text = "CLAIM", Color = Theme.Yellow, Size = UDim
 dailyClaim.Position = UDim2.new(0, 0, 1, -70)
 dailyClaim.ZIndex = 10
 
+-- Coin packs (Robux): a "+" on the coin counter opens them.
+local hasPacks = false
+for _, pack in Config.CoinPacks do
+	if pack.ProductId ~= 0 then
+		hasPacks = true
+	end
+end
+local packPanel, packBody = panel("GET COINS", Color3.fromRGB(240, 170, 30), 120 + 86 * #Config.CoinPacks)
+make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = packBody })
+local packButtons: { TextButton } = {}
+for i, pack in Config.CoinPacks do
+	local b = Ui.button({ Text = "", Color = Theme.Green, Size = UDim2.new(1, 0, 0, 76), Parent = packBody, LayoutOrder = i })
+	b.ZIndex = 10
+	b.Visible = pack.ProductId ~= 0
+	b.Activated:Connect(function()
+		Effects.sound("Click")
+		MarketplaceService:PromptProductPurchase(player, pack.ProductId)
+	end)
+	packButtons[i] = b
+end
+local plusButton = Ui.button({ Text = "+", Color = Theme.Green, Size = UDim2.fromOffset(46, 46), Parent = coinPill })
+plusButton.AnchorPoint = Vector2.new(0, 0.5)
+plusButton.Position = UDim2.new(1, 6, 0.5, 0)
+plusButton.Visible = hasPacks
+plusButton.Activated:Connect(function()
+	Effects.sound("Click")
+	openPanel(packPanel)
+end)
+
 local function formatWait(seconds: number): string
 	local h = math.floor(seconds / 3600)
 	local m = math.floor((seconds % 3600) / 60)
@@ -522,6 +551,9 @@ local function formatWait(seconds: number): string
 end
 
 refreshPanels = function()
+	for i, pack in Config.CoinPacks do
+		packButtons[i].Text = ("%s   +$%s"):format(pack.Name, Ui.short(Config.CoinPackAmount(pack, state.StrengthLevel)))
+	end
 	local need = Config.RebirthLevel(state.Rebirths)
 	local nextMult = Config.RebirthCoinMultiplier(state.Rebirths + 1)
 	local nextPower = math.floor((Config.RebirthPowerMultiplier(state.Rebirths + 1) - 1) * 100 + 0.5)
