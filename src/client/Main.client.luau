@@ -108,20 +108,19 @@ local bestText = make("TextLabel", {
 }, { Ui.textStroke(2.5) })
 
 -- Left menu
+-- A 2-column grid in the lower left, below where the chat window opens.
+local menuCell = if isTouch then 64 else 84
 local menu = make("Frame", {
-	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 16, 0.5, 0),
-	Size = UDim2.fromOffset(if isTouch then 136 else 92, 0),
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 16, 1, -70), -- just above the MUSIC / SFX buttons
+	Size = UDim2.fromOffset(menuCell * 2 + 8, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
 	Parent = gui,
 }, {
-	-- Phones get a compact 2-column grid so the menu fits the screen.
-	if isTouch
-		then make("UIGridLayout", { CellSize = UDim2.fromOffset(64, 64), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder })
-		else make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+	make("UIGridLayout", { CellSize = UDim2.fromOffset(menuCell, menuCell), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
-local menuSize = UDim2.new(1, 0, 0, if isTouch then 64 else 92)
+local menuSize = UDim2.fromOffset(menuCell, menuCell)
 local shopButton = Ui.button({ Text = "SHOP", Color = Theme.Blue, Size = menuSize, Parent = menu, LayoutOrder = 1 })
 local passButton = Ui.button({ Text = "2x\nCOINS", Color = Theme.Purple, Size = menuSize, Parent = menu, LayoutOrder = 2 })
 passButton.Visible = Config.GamePasses.DoubleCoins ~= 0
@@ -454,8 +453,13 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
+local allPanels: { Frame } = {}
+
 local function openShop(open: boolean)
 	if open then
+		for _, p in allPanels do
+			p.Visible = false -- only one window at a time
+		end
 		shop.Visible = true
 		Ui.scaleOf(shop).Scale = 0.6
 		Ui.tween(Ui.scaleOf(shop), 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -467,7 +471,6 @@ end
 
 -- Pop-up panels (rebirth, daily gift) --------------------------------------------------
 
-local allPanels: { Frame } = {}
 local function anyPanelOpen(): boolean
 	for _, p in allPanels do
 		if p.Visible then
@@ -519,6 +522,13 @@ local function panel(title: string, color: Color3, height: number): (Frame, Fram
 end
 
 local function openPanel(frame: GuiObject)
+	-- Only one window at a time: close whatever else is open.
+	shop.Visible = false
+	for _, p in allPanels do
+		if p ~= frame then
+			p.Visible = false
+		end
+	end
 	frame.Visible = true
 	-- Shrink tall windows to fit small (phone) screens.
 	local screen = workspace.CurrentCamera.ViewportSize
