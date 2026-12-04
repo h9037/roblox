@@ -379,7 +379,7 @@ local function buyOrEquip(player: Player, id: any)
 		return
 	end
 	if not data.Owned[id] then
-		if data.Coins < item.Price then
+		if data.Coins < item.Price or data.BestThrow < (item.Unlock or 0) then
 			return
 		end
 		data.Coins -= item.Price

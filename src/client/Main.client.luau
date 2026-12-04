@@ -383,7 +383,10 @@ for i, item in Config.Throwables do
 	buy.Position = UDim2.new(0, 8, 1, -52)
 	buy.ZIndex = 7
 	buy.Activated:Connect(function()
-		if state.Owned[item.Id] or state.Coins >= item.Price then
+		if state.BestThrow < (item.Unlock or 0) and not state.Owned[item.Id] then
+			Effects.sound("Error")
+			Ui.shake(buy)
+		elseif state.Owned[item.Id] or state.Coins >= item.Price then
 			Effects.sound("Click")
 			requestRemote:FireServer("BuyOrEquip", item.Id)
 		else
@@ -626,7 +629,7 @@ local function refresh()
 	upgradeBadge.Visible = canAfford
 	local canBuyThrowable = false
 	for _, item in Config.Throwables do
-		if not state.Owned[item.Id] and state.Coins >= item.Price then
+		if not state.Owned[item.Id] and state.Coins >= item.Price and state.BestThrow >= (item.Unlock or 0) then
 			canBuyThrowable = true
 		end
 	end
@@ -652,7 +655,7 @@ local function refresh()
 		local c = cards[item.Id]
 		local known = state.Owned[item.Id] == true or state.Discovered[item.Id] == true
 		c.Name.Text = if known then item.Name else "???"
-		c.Mult.Text = if known then "x" .. item.Multiplier .. " coins" else "x?? coins"
+		c.Mult.Text = if known then "x" .. Ui.short(item.Multiplier) .. " coins" else "x?? coins"
 		local model = c.Viewport:FindFirstChildOfClass("Part")
 		if model then
 			model.Color = if known then item.Color else Color3.fromRGB(20, 20, 30)
@@ -664,6 +667,10 @@ local function refresh()
 		elseif state.Owned[item.Id] then
 			c.Buy.Text = "EQUIP"
 			Ui.setButtonColor(c.Buy, Theme.Purple)
+		elseif state.BestThrow < (item.Unlock or 0) then
+			-- Locked until you've thrown far enough.
+			c.Buy.Text = "LOCKED: " .. Ui.short(item.Unlock or 0) .. " studs"
+			Ui.setButtonColor(c.Buy, Color3.fromRGB(90, 95, 110))
 		else
 			c.Buy.Text = "$" .. Ui.short(item.Price)
 			Ui.setButtonColor(c.Buy, if state.Coins >= item.Price then Theme.Green else Color3.fromRGB(130, 140, 150))
@@ -700,6 +707,7 @@ stateRemote.OnClientEvent:Connect(function(newState)
 	local oldLevel, oldEquipped = state.StrengthLevel, state.Equipped
 	local oldRebirths, oldDailyReady = state.Rebirths, state.DailyReady
 	local oldOwned = table.clone(state.Owned)
+	local oldBest = state.BestThrow
 	for k, v in newState do
 		(state :: any)[k] = v
 	end
@@ -736,6 +744,18 @@ stateRemote.OnClientEvent:Connect(function(newState)
 				if c then
 					Ui.pop(c.Frame, 0.25)
 				end
+			end
+		end
+		-- Threw far enough to unlock a new throwable in the shop.
+		for _, item in Config.Throwables do
+			local need = item.Unlock or 0
+			if need > oldBest and need <= state.BestThrow and not state.Owned[item.Id] then
+				task.delay(1.8, function()
+					showBanner("NEW THROWABLE UNLOCKED!", Theme.Blue)
+					Effects.sound("Buy", 1.6)
+					Ui.pop(shopButton, 0.2)
+				end)
+				break
 			end
 		end
 		if state.Equipped ~= oldEquipped and cards[state.Equipped] then
@@ -841,7 +861,7 @@ task.spawn(function()
 		task.wait(0.5)
 		local best = nil
 		for _, item in Config.Throwables do
-			if not state.Owned[item.Id] and state.Coins >= item.Price then
+			if not state.Owned[item.Id] and state.Coins >= item.Price and state.BestThrow >= (item.Unlock or 0) then
 				best = item
 			end
 		end
