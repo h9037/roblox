@@ -280,8 +280,10 @@ local function throw(player: Player, charge: any)
 	local g = Workspace.Gravity
 	local total = speed * speed * math.sin(math.rad(Config.LaunchAngle) * 2) / g
 	local flight = total * Config.FlightShare
-	local flightTime = math.clamp(1 + math.sqrt(flight) / 22, 1.4, 7)
-	local height = math.clamp(flight * 0.1, 3, Config.MaxFlightHeight)
+	-- A gentle, slow arch: higher for longer throws, but never so high you
+	-- lose sight of the map.
+	local flightTime = math.clamp(1.5 + math.sqrt(flight) / 12, 2, Config.MaxFlightTime)
+	local height = math.clamp(math.min(flight * 0.15, 20 + math.sqrt(flight)), 3, Config.MaxFlightHeight)
 	local airGravity = 8 * height / (flightTime * flightTime)
 	local forwardSpeed = flight / flightTime
 

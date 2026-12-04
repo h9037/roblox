@@ -12,18 +12,19 @@ Config.MinPower = 0.35 -- a quick tap still throws at 35% power
 Config.LaunchAngle = 40 -- only sets how far a throw goes (as if thrown at this angle)
 -- Throws fly low and flat so you can see the world go by. The total distance
 -- is split between the flight, a few forward bounces and a final roll.
-Config.MaxFlightHeight = 45 -- studs above the launch point at the top of the arc
+Config.MaxFlightHeight = 150 -- studs above the launch point at the top of the arc
+Config.MaxFlightTime = 10 -- seconds in the air for the longest throws
 Config.FlightShare = 0.7 -- part of the distance covered in the air
 Config.BounceShare = 0.12 -- part covered by the bounces (the rest is the roll)
 Config.Bounces = 3
 Config.CoinsPerStud = 0.25 -- base coins for each stud of distance
-Config.FlightTimeout = 12 -- seconds before a throw is scored wherever it is
+Config.FlightTimeout = 15 -- seconds before a throw is scored wherever it is
 
 -- After landing, throws bounce and roll. Distance is counted where they stop.
 Config.Bounciness = 0.35 -- 0 = thud, 1 = super ball
 Config.RollFriction = 0.3 -- lower = rolls farther
 Config.StopSpeed = 2 -- studs/second; slower than this counts as stopped
-Config.MaxRollTime = 12 -- seconds of rolling before it's scored anyway
+Config.MaxRollTime = 16 -- seconds of rolling before it's scored anyway
 
 -- The power meter swings up and down while you hold. Let go near the top
 -- for a PERFECT throw: it flies a bit farther and pays a bonus.
