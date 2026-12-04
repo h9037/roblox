@@ -230,8 +230,6 @@ local function throw(player: Player, charge: any)
 	-- Always straight down the field (it runs along -Z), whichever way the
 	-- player is facing, so throws can't fly off the side of the map.
 	local flat = Vector3.new(0, 0, -1)
-	local angle = math.rad(Config.LaunchAngle)
-	local direction = flat * math.cos(angle) + Vector3.new(0, math.sin(angle), 0)
 	local origin = root.Position + flat * 3 + Vector3.new(0, 2, 0)
 
 	local ball = Instance.new("Part")
@@ -271,11 +269,43 @@ local function throw(player: Player, charge: any)
 	ball.Parent = projectiles
 	player.ReplicationFocus = ball -- load the world around the ball, not just the player
 	ball:SetNetworkOwner(nil) -- the server simulates it, so clients can't fake a landing
-	ball.AssemblyLinearVelocity = direction
-		* Config.LaunchSpeed(data.StrengthLevel)
+
+	-- How far this throw should go in total: as far as a normal arc at
+	-- LaunchAngle would. Instead of that tall arc, it flies low and flat
+	-- (lighter gravity while in the air), then bounces forward and rolls.
+	local speed = Config.LaunchSpeed(data.StrengthLevel)
 		* Config.RebirthPowerMultiplier(data.Rebirths)
 		* (1 + Config.UpgradeValue("Power", data.Upgrades.Power))
 		* power
+	local g = Workspace.Gravity
+	local total = speed * speed * math.sin(math.rad(Config.LaunchAngle) * 2) / g
+	local flight = total * Config.FlightShare
+	local flightTime = math.clamp(1 + math.sqrt(flight) / 22, 1.4, 7)
+	local height = math.clamp(flight * 0.1, 3, Config.MaxFlightHeight)
+	local airGravity = 8 * height / (flightTime * flightTime)
+	local forwardSpeed = flight / flightTime
+
+	-- Bounces: each keeps 75% of the forward speed and gets lower. The first
+	-- bounce height is picked so the bounces cover BounceShare of the distance.
+	local KEEP, LOWER = 0.75, 0.45
+	local per = 0 -- bounce distance per sqrt(stud) of first-bounce height
+	for i = 1, Config.Bounces do
+		per += forwardSpeed * KEEP ^ i * 2 * math.sqrt(2 * g * LOWER ^ (i - 1)) / g
+	end
+	local firstBounce = math.clamp((total * Config.BounceShare / per) ^ 2, 0.5, 14)
+	local bounceDistance = per * math.sqrt(firstBounce)
+	-- The roll: slow down evenly so it stops after the rest of the distance.
+	local rollSpeed = forwardSpeed * KEEP ^ Config.Bounces
+	local rollDistance = math.max(total - flight - bounceDistance, 1)
+	local rollSlowdown = rollSpeed * rollSpeed / (2 * rollDistance)
+
+	local lift = Instance.new("VectorForce")
+	lift.RelativeTo = Enum.ActuatorRelativeTo.World
+	lift.ApplyAtCenterOfMass = true
+	lift.Attachment0 = a0
+	lift.Force = Vector3.new(0, ball.AssemblyMass * (g - airGravity), 0)
+	lift.Parent = ball
+	ball.AssemblyLinearVelocity = flat * forwardSpeed + Vector3.new(0, 4 * height / flightTime, 0)
 
 	data.TotalThrows += 1
 	launchedRemote:FireClient(player, perfect)
@@ -342,30 +372,58 @@ local function throw(player: Player, charge: any)
 		end)
 	end
 
-	local function startRolling()
-		if landedAt or scored then
+	-- After the first touch down: a few forward bounces, then a roll that
+	-- slows down evenly until it stops.
+	local bouncesDone = 0
+	local lastBounce = 0
+	local bounceAir = 0
+	local rolling = false
+
+	local function onGround()
+		if scored then
 			return
 		end
-		landedAt = os.clock()
-		landedRemote:FireClient(player, ball.Position)
-		-- Real balls would roll forever on flat ground, so slow it down a
-		-- little every frame (like grass friction) until it stops.
-		rollConnection = RunService.Heartbeat:Connect(function(dt)
-			if not ball.Parent then
-				score()
-				return
-			end
+		local now = os.clock()
+		if not landedAt then
+			landedAt = now
+			lift:Destroy()
+			landedRemote:FireClient(player, ball.Position)
+			rollConnection = RunService.Heartbeat:Connect(function(dt)
+				if not ball.Parent then
+					score()
+					return
+				end
+				local v = ball.AssemblyLinearVelocity
+				local flatV = Vector3.new(v.X, 0, v.Z)
+				local flatSpeed = flatV.Magnitude
+				if rolling and flatSpeed > 0 then
+					local slower = math.max(0, flatSpeed - rollSlowdown * dt)
+					local scale = slower / flatSpeed
+					ball.AssemblyLinearVelocity = Vector3.new(v.X * scale, v.Y, v.Z * scale)
+					ball.AssemblyAngularVelocity *= scale
+					flatSpeed = slower
+				end
+				local rolledFor = os.clock() - (landedAt :: number)
+				local fellOff = ball.Position.Y < -20
+				if fellOff or rolledFor > Config.MaxRollTime or (rolling and flatSpeed < Config.StopSpeed) then
+					score()
+				end
+			end)
+		elseif now - lastBounce < math.max(0.12, bounceAir * 0.5) then
+			return -- still the same bounce (several pieces touching at once)
+		end
+		if bouncesDone < Config.Bounces then
+			bouncesDone += 1
+			local h = firstBounce * LOWER ^ (bouncesDone - 1)
+			local up = math.sqrt(2 * g * h)
+			bounceAir = 2 * up / g
+			lastBounce = now
+			ball.AssemblyLinearVelocity = flat * forwardSpeed * KEEP ^ bouncesDone + Vector3.new(0, up, 0)
+		elseif not rolling then
+			rolling = true
 			local v = ball.AssemblyLinearVelocity
-			local keep = math.max(0, 1 - Config.RollDamping * dt)
-			ball.AssemblyLinearVelocity = Vector3.new(v.X * keep, v.Y, v.Z * keep)
-			ball.AssemblyAngularVelocity *= keep
-			local flatSpeed = Vector3.new(v.X, 0, v.Z).Magnitude
-			local rolledFor = os.clock() - (landedAt :: number)
-			local fellOff = ball.Position.Y < -20
-			if fellOff or rolledFor > Config.MaxRollTime or (rolledFor > 0.4 and flatSpeed < Config.StopSpeed) then
-				score()
-			end
-		end)
+			ball.AssemblyLinearVelocity = flat * rollSpeed + Vector3.new(0, math.min(v.Y, 0), 0)
+		end
 	end
 
 	-- Give it a moment to leave the hand before counting touches.
@@ -378,7 +436,7 @@ local function throw(player: Player, charge: any)
 			if hit:IsDescendantOf(character) or hit:IsDescendantOf(projectiles) or (model and model:FindFirstChildOfClass("Humanoid")) then
 				return
 			end
-			startRolling()
+			onGround()
 		end
 		-- Any solid piece of the object hitting the ground counts as landing.
 		ball.Touched:Connect(onTouched)
