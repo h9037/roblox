@@ -49,6 +49,7 @@ local state = {
 	PetBoost = 0,
 	ExtraPetSlots = false,
 	RebirthTokens = 0,
+	PendingTokens = 0,
 	Upgrades = {} :: { [string]: number },
 }
 
@@ -750,13 +751,15 @@ refreshPanels = function()
 	rebirthInfo.Text = ("Start over with 0 coins, low strength and only the Pebble (pets and upgrades stay!).\nIn return: x%s coins and +%d%% throw power forever!"):format(tostring(nextMult), nextPower)
 	local ready = state.StrengthLevel >= need
 	rebirthNeed.Text = if ready then "You're ready!" else ("Needs Strength %d (you have %d)"):format(need, state.StrengthLevel)
-	local tokens = Config.RebirthTokens(state.Rebirths, math.max(state.StrengthLevel, need))
+	local tokens = Config.RebirthTokens(state.Rebirths, math.max(state.StrengthLevel, need)) + state.PendingTokens
 	rebirthTokens.Text = if ready
 		then ("Rebirth now for %d tokens.\nWait longer for more: +1 every %d levels!"):format(tokens, Config.Rebirth.LevelsPerToken)
 		else ("Pays at least %d tokens, more the longer you wait."):format(tokens)
 	upgradesOpen.Text = ("UPGRADES  (%d tokens)"):format(state.RebirthTokens)
 
-	tokenText.Text = ("You have %d Rebirth Tokens"):format(state.RebirthTokens)
+	tokenText.Text = if state.PendingTokens > 0
+		then ("You have %d tokens  (+%d at your next rebirth)"):format(state.RebirthTokens, state.PendingTokens)
+		else ("You have %d Rebirth Tokens"):format(state.RebirthTokens)
 	for _, u in Config.Upgrades do
 		local r = upgradeRows[u.Id]
 		local level = state.Upgrades[u.Id] or 0
@@ -781,7 +784,7 @@ refreshPanels = function()
 	end
 	if state.DailyReady then
 		local dayTokens = Config.TokenRewards.Daily[state.DailyDay] or 1
-		dailyInfoText.Text = ("Day %d reward: $%s + %d token%s"):format(state.DailyDay, Ui.short(state.DailyReward), dayTokens, if dayTokens == 1 then "" else "s")
+		dailyInfoText.Text = ("Day %d reward: $%s + %d rebirth token%s"):format(state.DailyDay, Ui.short(state.DailyReward), dayTokens, if dayTokens == 1 then "" else "s")
 		dailyClaim.Text = "CLAIM"
 		Ui.setButtonColor(dailyClaim, Theme.Yellow)
 	else
@@ -1137,7 +1140,7 @@ thrownRemote.OnClientEvent:Connect(function(result)
 	end)
 	if result.Tokens and result.Tokens > 0 then
 		task.delay(if result.NewBest then 1.8 else 0.4, function()
-			showBanner(("+%d REBIRTH TOKEN%s!"):format(result.Tokens, if result.Tokens == 1 then "" else "S"), Theme.Purple)
+			showBanner(("+%d TOKEN%s FOR YOUR NEXT REBIRTH!"):format(result.Tokens, if result.Tokens == 1 then "" else "S"), Theme.Purple)
 			Effects.sound("Buy", 1.7)
 		end)
 	end

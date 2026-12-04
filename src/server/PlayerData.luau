@@ -28,6 +28,7 @@ export type Data = {
 	RedeemedCodes: { [string]: boolean },
 	PerfectCount: number, -- lifetime PERFECT throws (every 20 = 1 token)
 	TokenMilestone: number, -- highest 1,000-stud mark already paid out
+	PendingTokens: number, -- earned while playing; paid out on the next rebirth
 }
 
 export type Pet = { Id: string, Uid: number }
@@ -69,6 +70,7 @@ local function defaultData(): Data
 		RedeemedCodes = {},
 		PerfectCount = 0,
 		TokenMilestone = 0,
+		PendingTokens = 0,
 	}
 end
 

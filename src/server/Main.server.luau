@@ -189,6 +189,7 @@ local function pushState(player: Player)
 		PetBoost = petBoost(data),
 		ExtraPetSlots = ownsPass(player, "ExtraPetSlots"),
 		RebirthTokens = data.RebirthTokens,
+		PendingTokens = data.PendingTokens,
 		Upgrades = data.Upgrades,
 	})
 end
@@ -319,7 +320,7 @@ local function throw(player: Player, charge: any)
 					tokens += 1
 				end
 			end
-			current.RebirthTokens += tokens
+			current.PendingTokens += tokens -- collected when you rebirth
 			thrownRemote:FireClient(player, {
 				Distance = distance,
 				Coins = coins,
@@ -428,7 +429,9 @@ local function rebirth(player: Player)
 		return
 	end
 	-- Tokens first (they depend on how far past the requirement you went).
-	data.RebirthTokens += Config.RebirthTokens(data.Rebirths, data.StrengthLevel)
+	-- Plus everything earned while playing since the last rebirth.
+	data.RebirthTokens += Config.RebirthTokens(data.Rebirths, data.StrengthLevel) + data.PendingTokens
+	data.PendingTokens = 0
 	data.Rebirths += 1
 	data.Coins = 0
 	local headStart = Config.UpgradeValue("HeadStart", data.Upgrades.HeadStart)
@@ -509,7 +512,7 @@ local function claimDaily(player: Player)
 		return
 	end
 	data.Coins += Config.DailyReward(data.StrengthLevel, day)
-	data.RebirthTokens += Config.TokenRewards.Daily[day] or 1
+	data.PendingTokens += Config.TokenRewards.Daily[day] or 1
 	data.DailyStreak = day
 	data.LastDaily = os.time()
 	PlayerData.Save(player)
