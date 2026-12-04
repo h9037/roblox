@@ -155,6 +155,48 @@ Config.AutoThrowMax = 0.92
 
 Config.DoubleCoinsMultiplier = 2
 
+-- Rebirth -----------------------------------------------------------------
+-- Reset coins, strength and throwables for a permanent boost. Each rebirth
+-- needs a higher strength level than the last.
+Config.Rebirth = {
+	BaseLevel = 40, -- strength needed for the first rebirth
+	LevelPerRebirth = 10, -- extra strength needed for each rebirth after that
+	CoinBonus = 0.5, -- +50% coins per rebirth (1 rebirth = x1.5, 2 = x2, ...)
+	PowerBonus = 0.05, -- +5% throw power per rebirth, to reach farther zones
+}
+
+function Config.RebirthLevel(rebirths: number): number
+	return math.min(Config.Rebirth.BaseLevel + Config.Rebirth.LevelPerRebirth * rebirths, Config.Strength.MaxLevel)
+end
+
+function Config.RebirthCoinMultiplier(rebirths: number): number
+	return 1 + Config.Rebirth.CoinBonus * rebirths
+end
+
+function Config.RebirthPowerMultiplier(rebirths: number): number
+	return 1 + Config.Rebirth.PowerBonus * rebirths
+end
+
+-- Daily reward ----------------------------------------------------------------
+-- Claim once a day. Coming back on consecutive days grows the reward over a
+-- 7-day streak; missing more than two days restarts it.
+Config.Daily = {
+	Cooldown = 20 * 3600, -- seconds before the next claim (20h so it's easy to do daily)
+	StreakWindow = 48 * 3600, -- claim within this long or the streak resets
+	Days = 7,
+}
+
+function Config.DailyReward(strengthLevel: number, streakDay: number): number
+	-- Scales with progress so it's always worth claiming.
+	local base = math.max(100, Config.StrengthCost(strengthLevel))
+	return math.floor(base * (1 + 0.5 * (streakDay - 1)))
+end
+
+-- Leaderboard -------------------------------------------------------------------
+Config.LeaderboardName = "BestThrow_v1"
+Config.LeaderboardSize = 10
+Config.LeaderboardRefresh = 60 -- seconds
+
 -- Testing ------------------------------------------------------------------
 -- Only works when playing in Roblox Studio, never in the real game: you
 -- start each Studio test with at least this many coins. Set to 0 to turn off.

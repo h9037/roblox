@@ -33,9 +33,16 @@ local state = {
 	BestThrow = 0,
 	DoubleCoins = false,
 	AutoThrow = false,
+	Rebirths = 0,
+	Discovered = { Pebble = true } :: { [string]: boolean },
+	DailyReady = false,
+	DailyDay = 1,
+	DailyReward = 0,
+	DailyWait = 0,
 }
 
 local showBanner: (string, Color3) -> () -- defined further down
+local refreshPanels: () -> () -- defined further down
 
 -- Screen ---------------------------------------------------------------------------
 
@@ -93,16 +100,18 @@ local bestText = make("TextLabel", {
 local menu = make("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 16, 0.5, 0),
-	Size = UDim2.fromOffset(if isTouch then 84 else 104, 0),
+	Size = UDim2.fromOffset(if isTouch then 72 else 92, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
 	Parent = gui,
-}, { make("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }) })
-local menuSize = UDim2.new(1, 0, 0, if isTouch then 84 else 104)
+}, { make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
+local menuSize = UDim2.new(1, 0, 0, if isTouch then 72 else 92)
 local shopButton = Ui.button({ Text = "SHOP", Color = Theme.Blue, Size = menuSize, Parent = menu, LayoutOrder = 1 })
 local passButton = Ui.button({ Text = "2x\nCOINS", Color = Theme.Purple, Size = menuSize, Parent = menu, LayoutOrder = 2 })
 passButton.Visible = Config.GamePasses.DoubleCoins ~= 0
 local autoButton = Ui.button({ Text = "AUTO\nTHROW", Color = Theme.Orange, Size = menuSize, Parent = menu, LayoutOrder = 3 })
+local rebirthButton = Ui.button({ Text = "RE-\nBIRTH", Color = Theme.Pink, Size = menuSize, Parent = menu, LayoutOrder = 4 })
+local dailyButton = Ui.button({ Text = "DAILY\nGIFT", Color = Theme.Green, Size = menuSize, Parent = menu, LayoutOrder = 0 })
 autoButton.Visible = Config.GamePasses.AutoThrow ~= 0
 local autoOn = false
 
@@ -133,6 +142,25 @@ local upgradeBadge = make("TextLabel", {
 local shopBadge = upgradeBadge:Clone()
 shopBadge.Visible = false
 shopBadge.Parent = shopButton
+local rebirthBadge = upgradeBadge:Clone()
+rebirthBadge.Visible = false
+rebirthBadge.Parent = rebirthButton
+local dailyBadge = upgradeBadge:Clone()
+dailyBadge.Visible = false
+dailyBadge.Parent = dailyButton
+
+-- Rebirth count under the best throw.
+local rebirthText = make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 144),
+	Size = UDim2.fromOffset(260, 22),
+	BackgroundTransparency = 1,
+	Font = Ui.Font,
+	TextScaled = true,
+	TextColor3 = Theme.Pink,
+	Text = "",
+	Parent = gui,
+}, { Ui.textStroke(2.5) })
 
 -- Mobile throw button
 local throwButton = Ui.button({ Text = "THROW!", Color = Theme.Pink, Size = UDim2.fromOffset(120, 120), Parent = gui })
@@ -362,6 +390,162 @@ local function openShop(open: boolean)
 	end
 end
 
+-- Pop-up panels (rebirth, daily gift) --------------------------------------------------
+
+local function panel(title: string, color: Color3, height: number): (Frame, Frame)
+	local frame = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(500, height),
+		BackgroundColor3 = Theme.White,
+		Visible = false,
+		ZIndex = 8,
+		Parent = gui,
+	}, { Ui.corner(22), Ui.stroke(5), Ui.gradient(color), make("UISizeConstraint", { MaxSize = Vector2.new(500, height) }) })
+	make("TextLabel", {
+		Position = UDim2.fromOffset(20, 10),
+		Size = UDim2.new(1, -90, 0, 50),
+		BackgroundTransparency = 1,
+		Font = Ui.Font,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.White,
+		Text = title,
+		ZIndex = 9,
+		Parent = frame,
+	}, { Ui.textStroke(3.5) })
+	local close = Ui.button({ Text = "X", Color = Theme.Pink, Size = UDim2.fromOffset(52, 52), Parent = frame })
+	close.AnchorPoint = Vector2.new(1, 0)
+	close.Position = UDim2.new(1, -12, 0, 10)
+	close.ZIndex = 9
+	close.Activated:Connect(function()
+		Effects.sound("Click")
+		frame.Visible = false
+	end)
+	local body = make("Frame", {
+		Position = UDim2.fromOffset(20, 72),
+		Size = UDim2.new(1, -40, 1, -90),
+		BackgroundTransparency = 1,
+		ZIndex = 9,
+		Parent = frame,
+	})
+	return frame, body
+end
+
+local function openPanel(frame: GuiObject)
+	frame.Visible = true
+	Ui.scaleOf(frame).Scale = 0.6
+	Ui.tween(Ui.scaleOf(frame), 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+end
+
+local function bodyText(parent: Instance, y: number, h: number, text: string): TextLabel
+	return make("TextLabel", {
+		Position = UDim2.fromOffset(0, y),
+		Size = UDim2.new(1, 0, 0, h),
+		BackgroundTransparency = 1,
+		Font = Ui.Font,
+		TextScaled = true,
+		TextWrapped = true,
+		TextColor3 = Theme.White,
+		Text = text,
+		ZIndex = 10,
+		Parent = parent,
+	}, { Ui.textStroke(2.5) })
+end
+
+-- Rebirth panel
+local rebirthPanel, rebirthBody = panel("REBIRTH", Color3.fromRGB(200, 60, 140), 380)
+local rebirthInfo = bodyText(rebirthBody, 0, 130, "")
+local rebirthNeed = bodyText(rebirthBody, 140, 40, "")
+local rebirthConfirm = Ui.button({ Text = "REBIRTH!", Color = Theme.Yellow, Size = UDim2.new(1, 0, 0, 70), Parent = rebirthBody })
+rebirthConfirm.Position = UDim2.new(0, 0, 1, -70)
+rebirthConfirm.ZIndex = 10
+
+-- Daily gift panel: 7 day tiles and a claim button.
+local dailyPanel, dailyBody = panel("DAILY GIFT", Color3.fromRGB(40, 170, 100), 360)
+local dayRow = make("Frame", {
+	Size = UDim2.new(1, 0, 0, 90),
+	BackgroundTransparency = 1,
+	ZIndex = 10,
+	Parent = dailyBody,
+}, { make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+local dayTiles: { TextLabel } = {}
+for d = 1, Config.Daily.Days do
+	dayTiles[d] = make("TextLabel", {
+		Size = UDim2.new(1 / Config.Daily.Days, -6, 1, 0),
+		BackgroundColor3 = Theme.White,
+		Font = Ui.Font,
+		TextScaled = true,
+		TextColor3 = Theme.White,
+		Text = "Day\n" .. d,
+		ZIndex = 10,
+		Parent = dayRow,
+	}, { Ui.corner(10), Ui.stroke(3), Ui.gradient(Color3.fromRGB(120, 130, 140)), Ui.textStroke(2), Ui.padding(6) })
+end
+local dailyInfoText = bodyText(dailyBody, 100, 50, "")
+local dailyClaim = Ui.button({ Text = "CLAIM", Color = Theme.Yellow, Size = UDim2.new(1, 0, 0, 70), Parent = dailyBody })
+dailyClaim.Position = UDim2.new(0, 0, 1, -70)
+dailyClaim.ZIndex = 10
+
+local function formatWait(seconds: number): string
+	local h = math.floor(seconds / 3600)
+	local m = math.floor((seconds % 3600) / 60)
+	return if h > 0 then ("%dh %dm"):format(h, m) else ("%dm"):format(math.max(1, m))
+end
+
+refreshPanels = function()
+	local need = Config.RebirthLevel(state.Rebirths)
+	local nextMult = Config.RebirthCoinMultiplier(state.Rebirths + 1)
+	local nextPower = math.floor((Config.RebirthPowerMultiplier(state.Rebirths + 1) - 1) * 100 + 0.5)
+	rebirthInfo.Text = ("Start over with 0 coins, Strength 1 and only the Pebble.\nIn return: x%s coins and +%d%% throw power forever!"):format(tostring(nextMult), nextPower)
+	local ready = state.StrengthLevel >= need
+	rebirthNeed.Text = if ready then "You're ready!" else ("Needs Strength %d (you have %d)"):format(need, state.StrengthLevel)
+	Ui.setButtonColor(rebirthConfirm, if ready then Theme.Yellow else Color3.fromRGB(130, 140, 150))
+
+	for d, tile in dayTiles do
+		local claimedToday = not state.DailyReady and d == ((state.DailyDay - 2) % Config.Daily.Days) + 1
+		local color = if d == state.DailyDay and state.DailyReady then Theme.Yellow
+			elseif d < state.DailyDay or claimedToday then Theme.Green
+			else Color3.fromRGB(120, 130, 140)
+		Ui.setButtonColor(tile, color)
+	end
+	if state.DailyReady then
+		dailyInfoText.Text = ("Day %d reward: $%s"):format(state.DailyDay, Ui.short(state.DailyReward))
+		dailyClaim.Text = "CLAIM"
+		Ui.setButtonColor(dailyClaim, Theme.Yellow)
+	else
+		dailyInfoText.Text = ("Come back in %s for day %d!"):format(formatWait(state.DailyWait), state.DailyDay)
+		dailyClaim.Text = "CLAIMED"
+		Ui.setButtonColor(dailyClaim, Color3.fromRGB(130, 140, 150))
+	end
+end
+
+rebirthButton.Activated:Connect(function()
+	Effects.sound("Click")
+	openPanel(rebirthPanel)
+end)
+rebirthConfirm.Activated:Connect(function()
+	if state.StrengthLevel >= Config.RebirthLevel(state.Rebirths) then
+		requestRemote:FireServer("Rebirth")
+		rebirthPanel.Visible = false
+	else
+		Effects.sound("Error")
+		Ui.shake(rebirthConfirm)
+	end
+end)
+dailyButton.Activated:Connect(function()
+	Effects.sound("Click")
+	openPanel(dailyPanel)
+end)
+dailyClaim.Activated:Connect(function()
+	if state.DailyReady then
+		requestRemote:FireServer("ClaimDaily")
+	else
+		Effects.sound("Error")
+		Ui.shake(dailyClaim)
+	end
+end)
+
 -- Keep everything in sync with the server -----------------------------------------------
 
 local shownCoins = 0
@@ -388,6 +572,14 @@ local function refresh()
 	end
 	shopBadge.Visible = canBuyThrowable
 
+	local needLevel = Config.RebirthLevel(state.Rebirths)
+	rebirthBadge.Visible = state.StrengthLevel >= needLevel
+	dailyBadge.Visible = state.DailyReady
+	rebirthText.Text = if state.Rebirths > 0
+		then ("Rebirth %d: x%s coins"):format(state.Rebirths, tostring(Config.RebirthCoinMultiplier(state.Rebirths)))
+		else ""
+	refreshPanels()
+
 	passButton.Text = if state.DoubleCoins then "2x\nOWNED" else "2x\nCOINS"
 	if state.AutoThrow then
 		autoButton.Text = if autoOn then "AUTO\nON" else "AUTO\nOFF"
@@ -398,7 +590,7 @@ local function refresh()
 
 	for _, item in Config.Throwables do
 		local c = cards[item.Id]
-		local known = state.Owned[item.Id] == true
+		local known = state.Owned[item.Id] == true or state.Discovered[item.Id] == true
 		c.Name.Text = if known then item.Name else "???"
 		c.Mult.Text = if known then "x" .. item.Multiplier .. " coins" else "x?? coins"
 		local model = c.Viewport:FindFirstChildOfClass("Part")
@@ -446,11 +638,28 @@ end)
 local firstState = true
 stateRemote.OnClientEvent:Connect(function(newState)
 	local oldLevel, oldEquipped = state.StrengthLevel, state.Equipped
+	local oldRebirths, oldDailyReady = state.Rebirths, state.DailyReady
 	local oldOwned = table.clone(state.Owned)
 	for k, v in newState do
 		(state :: any)[k] = v
 	end
 	if not firstState then
+		if state.Rebirths > oldRebirths then
+			Effects.sound("Perfect", 1.4)
+			Effects.shake(1.5)
+			task.defer(function()
+				showBanner("REBIRTH " .. state.Rebirths .. "!", Theme.Pink)
+			end)
+			firstState = false
+			oldLevel = state.StrengthLevel -- don't play the upgrade effect for the reset
+		end
+		if oldDailyReady and not state.DailyReady then
+			Effects.sound("Buy", 1.2)
+			Effects.coinRain(gui, coinPill, 14)
+			task.delay(0.6, function()
+				Ui.pop(coinPill, 0.2)
+			end)
+		end
 		if state.StrengthLevel > oldLevel then
 			Effects.sound("Buy", 1.3)
 			Ui.pop(upgradeButton, 0.2)
@@ -475,6 +684,11 @@ stateRemote.OnClientEvent:Connect(function(newState)
 	else
 		shownCoins = state.Coins
 		coinText.Text = Ui.short(shownCoins)
+		if state.DailyReady then
+			task.delay(1.5, function()
+				openPanel(dailyPanel) -- greet returning players with their gift
+			end)
+		end
 	end
 	firstState = false
 	refresh()
@@ -723,3 +937,11 @@ end)
 
 refresh()
 requestRemote:FireServer("Ready")
+
+-- Ask for fresh numbers now and then so the daily gift timer stays current.
+task.spawn(function()
+	while true do
+		task.wait(120)
+		requestRemote:FireServer("Ready")
+	end
+end)

@@ -15,6 +15,10 @@ export type Data = {
 	Equipped: string,
 	BestThrow: number,
 	TotalThrows: number,
+	Rebirths: number,
+	Discovered: { [string]: boolean }, -- throwables ever bought (stay revealed after rebirth)
+	LastDaily: number, -- os.time() of the last daily reward claim
+	DailyStreak: number, -- how many days in a row (1-7, then loops)
 }
 
 local PlayerData = {}
@@ -39,6 +43,10 @@ local function defaultData(): Data
 		Equipped = "Pebble",
 		BestThrow = 0,
 		TotalThrows = 0,
+		Rebirths = 0,
+		Discovered = { Pebble = true },
+		LastDaily = 0,
+		DailyStreak = 0,
 	}
 end
 
@@ -54,6 +62,9 @@ local function reconcile(saved: any): Data
 		end
 	end
 	data.Owned.Pebble = true
+	for id in data.Owned do
+		data.Discovered[id] = true
+	end
 	if not data.Owned[data.Equipped] or not Config.GetThrowable(data.Equipped) then
 		data.Equipped = "Pebble"
 	end

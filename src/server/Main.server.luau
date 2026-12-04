@@ -12,8 +12,10 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerData = require(script.Parent.PlayerData)
 local World = require(script.Parent.World)
+local Leaderboard = require(script.Parent.Leaderboard)
 
 World.Build()
+Leaderboard.Start()
 
 -- Remotes -----------------------------------------------------------------
 -- Request: client -> server, (action: string, arg: any)
@@ -72,11 +74,21 @@ local function ownsPass(player: Player, passName: string): boolean
 end
 
 local function coinMultiplier(player: Player): number
-	local m = 1
+	local data = PlayerData.Get(player)
+	local m = if data then Config.RebirthCoinMultiplier(data.Rebirths) else 1
 	if ownsPass(player, "DoubleCoins") then
 		m *= Config.DoubleCoinsMultiplier
 	end
 	return m
+end
+
+-- Daily reward helper: is it ready, which streak day is next, how long to wait.
+local function dailyInfo(data: PlayerData.Data): (boolean, number, number)
+	local since = os.time() - data.LastDaily
+	local ready = data.LastDaily == 0 or since >= Config.Daily.Cooldown
+	local keepsStreak = data.LastDaily ~= 0 and since <= Config.Daily.StreakWindow
+	local nextDay = if keepsStreak then (data.DailyStreak % Config.Daily.Days) + 1 else 1
+	return ready, nextDay, math.max(0, Config.Daily.Cooldown - since)
 end
 
 -- Sending state to the client ------------------------------------------------
@@ -92,7 +104,10 @@ local function pushState(player: Player)
 		local best = leaderstats:FindFirstChild("Best") :: IntValue
 		coins.Value = math.floor(data.Coins)
 		best.Value = math.floor(data.BestThrow)
+		local rebirths = leaderstats:FindFirstChild("Rebirths") :: IntValue
+		rebirths.Value = data.Rebirths
 	end
+	local dailyReady, dailyDay, dailyWait = dailyInfo(data)
 	stateRemote:FireClient(player, {
 		Coins = data.Coins,
 		StrengthLevel = data.StrengthLevel,
@@ -101,6 +116,12 @@ local function pushState(player: Player)
 		BestThrow = data.BestThrow,
 		DoubleCoins = ownsPass(player, "DoubleCoins"),
 		AutoThrow = ownsPass(player, "AutoThrow"),
+		Rebirths = data.Rebirths,
+		Discovered = data.Discovered,
+		DailyReady = dailyReady,
+		DailyDay = dailyDay,
+		DailyReward = Config.DailyReward(data.StrengthLevel, dailyDay),
+		DailyWait = dailyWait,
 	})
 end
 
@@ -177,7 +198,10 @@ local function throw(player: Player, charge: any)
 	ball.Parent = projectiles
 	player.ReplicationFocus = ball -- load the world around the ball, not just the player
 	ball:SetNetworkOwner(nil) -- the server simulates it, so clients can't fake a landing
-	ball.AssemblyLinearVelocity = direction * Config.LaunchSpeed(data.StrengthLevel) * power
+	ball.AssemblyLinearVelocity = direction
+		* Config.LaunchSpeed(data.StrengthLevel)
+		* Config.RebirthPowerMultiplier(data.Rebirths)
+		* power
 
 	data.TotalThrows += 1
 	launchedRemote:FireClient(player, perfect)
@@ -211,6 +235,7 @@ local function throw(player: Player, charge: any)
 			local newBest = distance > current.BestThrow and current.TotalThrows > 1
 			if distance > current.BestThrow then
 				current.BestThrow = distance
+				Leaderboard.Submit(player, distance)
 			end
 			thrownRemote:FireClient(player, {
 				Distance = distance,
@@ -302,8 +327,43 @@ local function buyOrEquip(player: Player, id: any)
 		end
 		data.Coins -= item.Price
 		data.Owned[id] = true
+		data.Discovered[id] = true
 	end
 	data.Equipped = id
+	pushState(player)
+end
+
+-- Rebirth: start over (coins, strength, throwables) for a permanent boost.
+local function rebirth(player: Player)
+	local data = PlayerData.Get(player)
+	if not data or activeThrow[player] then
+		return
+	end
+	if data.StrengthLevel < Config.RebirthLevel(data.Rebirths) then
+		return
+	end
+	data.Rebirths += 1
+	data.Coins = 0
+	data.StrengthLevel = 1
+	data.Owned = { Pebble = true }
+	data.Equipped = "Pebble"
+	PlayerData.Save(player)
+	pushState(player)
+end
+
+local function claimDaily(player: Player)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	local ready, day = dailyInfo(data)
+	if not ready then
+		return
+	end
+	data.Coins += Config.DailyReward(data.StrengthLevel, day)
+	data.DailyStreak = day
+	data.LastDaily = os.time()
+	PlayerData.Save(player)
 	pushState(player)
 end
 
@@ -314,6 +374,10 @@ requestRemote.OnServerEvent:Connect(function(player: Player, action: any, arg: a
 		buyStrength(player)
 	elseif action == "BuyOrEquip" then
 		buyOrEquip(player, arg)
+	elseif action == "Rebirth" then
+		rebirth(player)
+	elseif action == "ClaimDaily" then
+		claimDaily(player)
 	elseif action == "Ready" then
 		pushState(player)
 	end
@@ -343,6 +407,9 @@ local function onPlayerAdded(player: Player)
 	local best = Instance.new("IntValue")
 	best.Name = "Best"
 	best.Parent = leaderstats
+	local rebirthStat = Instance.new("IntValue")
+	rebirthStat.Name = "Rebirths"
+	rebirthStat.Parent = leaderstats
 	leaderstats.Parent = player
 
 	local data = PlayerData.Load(player)
