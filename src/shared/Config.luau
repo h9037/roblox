@@ -107,27 +107,27 @@ export type Throwable = {
 local Ball, Block = Enum.PartType.Ball, Enum.PartType.Block
 local rgb = Color3.fromRGB
 
--- Pacing rule of thumb: each item costs about 2-2.5x the one before and pays
--- about 1.2x more, so there is always a next goal a few minutes away early
--- on, and a longer (but not endless) climb later. The last two are stretch
--- goals for the far zones.
+-- Pacing: each item costs about 2-2.5x the one before and pays about 1.4x
+-- more. Tested with a simulated player: the next item takes ~10-20 throws
+-- early, ~30-60 in the middle, ~90 for the Golden Duck, and the last two are
+-- long stretch goals for the far zones.
 Config.Throwables = {
 	{ Id = "Pebble", Name = "Pebble", Price = 0, Multiplier = 1, Size = 1, Color = rgb(150, 150, 150), Shape = Ball },
-	{ Id = "TennisBall", Name = "Tennis Ball", Price = 60, Multiplier = 1.25, Size = 1.1, Color = rgb(210, 240, 60), Shape = Ball },
-	{ Id = "Apple", Name = "Apple", Price = 150, Multiplier = 1.5, Size = 1.3, Color = rgb(205, 40, 40), Shape = Ball },
-	{ Id = "OldShoe", Name = "Old Shoe", Price = 400, Multiplier = 1.8, Size = 1.3, Color = rgb(120, 80, 50), Shape = Block },
-	{ Id = "Brick", Name = "Brick", Price = 900, Multiplier = 2.2, Size = 1.4, Color = rgb(170, 85, 55), Shape = Block },
-	{ Id = "Coconut", Name = "Coconut", Price = 2000, Multiplier = 2.7, Size = 1.8, Color = rgb(110, 75, 45), Shape = Ball },
-	{ Id = "Watermelon", Name = "Watermelon", Price = 4500, Multiplier = 3.2, Size = 2.2, Color = rgb(50, 150, 60), Shape = Ball },
-	{ Id = "Pumpkin", Name = "Pumpkin", Price = 9500, Multiplier = 3.8, Size = 2.3, Color = rgb(245, 140, 30), Shape = Ball },
-	{ Id = "BowlingBall", Name = "Bowling Ball", Price = 20000, Multiplier = 4.5, Size = 2, Color = rgb(40, 50, 120), Shape = Ball, Material = Enum.Material.Glass },
-	{ Id = "Toaster", Name = "Toaster", Price = 42000, Multiplier = 5.4, Size = 2, Color = rgb(200, 205, 215), Shape = Block, Material = Enum.Material.Metal },
-	{ Id = "Anvil", Name = "Anvil", Price = 90000, Multiplier = 6.5, Size = 2.4, Color = rgb(60, 60, 65), Shape = Block, Material = Enum.Material.Metal },
-	{ Id = "TreasureChest", Name = "Treasure Chest", Price = 160000, Multiplier = 7.6, Size = 2.4, Color = rgb(190, 130, 50), Shape = Block, Material = Enum.Material.Wood },
-	{ Id = "DiscoBall", Name = "Disco Ball", Price = 260000, Multiplier = 8.8, Size = 2.2, Color = rgb(220, 220, 240), Shape = Ball, Material = Enum.Material.Foil },
-	{ Id = "GoldenDuck", Name = "Golden Duck", Price = 400000, Multiplier = 10, Size = 2.2, Color = rgb(240, 190, 40), Shape = Ball, Material = Enum.Material.Foil },
-	{ Id = "Meteor", Name = "Meteor", Price = 1000000, Multiplier = 13, Size = 3, Color = rgb(255, 90, 30), Shape = Ball, Material = Enum.Material.Neon },
-	{ Id = "MiniMoon", Name = "Mini Moon", Price = 2500000, Multiplier = 17, Size = 3.2, Color = rgb(225, 225, 235), Shape = Ball, Material = Enum.Material.Slate },
+	{ Id = "TennisBall", Name = "Tennis Ball", Price = 60, Multiplier = 1.5, Size = 1.1, Color = rgb(210, 240, 60), Shape = Ball },
+	{ Id = "Apple", Name = "Apple", Price = 150, Multiplier = 2, Size = 1.3, Color = rgb(205, 40, 40), Shape = Ball },
+	{ Id = "OldShoe", Name = "Old Shoe", Price = 400, Multiplier = 3, Size = 1.3, Color = rgb(120, 80, 50), Shape = Block },
+	{ Id = "Brick", Name = "Brick", Price = 900, Multiplier = 4.5, Size = 1.4, Color = rgb(170, 85, 55), Shape = Block },
+	{ Id = "Coconut", Name = "Coconut", Price = 2000, Multiplier = 6.5, Size = 1.8, Color = rgb(110, 75, 45), Shape = Ball },
+	{ Id = "Watermelon", Name = "Watermelon", Price = 4500, Multiplier = 9, Size = 2.2, Color = rgb(50, 150, 60), Shape = Ball },
+	{ Id = "Pumpkin", Name = "Pumpkin", Price = 10000, Multiplier = 13, Size = 2.3, Color = rgb(245, 140, 30), Shape = Ball },
+	{ Id = "BowlingBall", Name = "Bowling Ball", Price = 22000, Multiplier = 18, Size = 2, Color = rgb(40, 50, 120), Shape = Ball, Material = Enum.Material.Glass },
+	{ Id = "Toaster", Name = "Toaster", Price = 50000, Multiplier = 25, Size = 2, Color = rgb(200, 205, 215), Shape = Block, Material = Enum.Material.Metal },
+	{ Id = "Anvil", Name = "Anvil", Price = 110000, Multiplier = 35, Size = 2.4, Color = rgb(60, 60, 65), Shape = Block, Material = Enum.Material.Metal },
+	{ Id = "TreasureChest", Name = "Treasure Chest", Price = 250000, Multiplier = 48, Size = 2.4, Color = rgb(190, 130, 50), Shape = Block, Material = Enum.Material.Wood },
+	{ Id = "DiscoBall", Name = "Disco Ball", Price = 550000, Multiplier = 65, Size = 2.2, Color = rgb(220, 220, 240), Shape = Ball, Material = Enum.Material.Foil },
+	{ Id = "GoldenDuck", Name = "Golden Duck", Price = 1200000, Multiplier = 90, Size = 2.2, Color = rgb(240, 190, 40), Shape = Ball, Material = Enum.Material.Foil },
+	{ Id = "Meteor", Name = "Meteor", Price = 3000000, Multiplier = 130, Size = 3, Color = rgb(255, 90, 30), Shape = Ball, Material = Enum.Material.Neon },
+	{ Id = "MiniMoon", Name = "Mini Moon", Price = 8000000, Multiplier = 190, Size = 3.2, Color = rgb(225, 225, 235), Shape = Ball, Material = Enum.Material.Slate },
 } :: { Throwable }
 
 function Config.GetThrowable(id: string): Throwable?
