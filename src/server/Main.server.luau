@@ -76,6 +76,9 @@ local function ownsPass(player: Player, passName: string): boolean
 	if cached and cached[passName] ~= nil then
 		return cached[passName]
 	end
+	if RunService:IsStudio() and Config.StudioFreshStart then
+		return false -- testing as a new player: only passes bought this session count
+	end
 	local ok, owns = pcall(function()
 		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
 	end)

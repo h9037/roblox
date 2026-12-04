@@ -4,6 +4,7 @@
 -- Game Settings > Security > "Enable Studio Access to API Services".
 
 local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -119,7 +120,8 @@ end
 
 function PlayerData.Load(player: Player): Data
 	local saved = nil
-	if store then
+	local fresh = RunService:IsStudio() and Config.StudioFreshStart
+	if store and not fresh then
 		for attempt = 1, 3 do
 			local success, value = pcall(function()
 				return (store :: DataStore):GetAsync(key(player))
