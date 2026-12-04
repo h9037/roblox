@@ -306,12 +306,28 @@ local function throw(player: Player, charge: any)
 				current.BestThrow = distance
 				Leaderboard.Submit(player, distance)
 			end
+			-- Rebirth Tokens from playing: new distance milestones and PERFECT throws.
+			local tokens = 0
+			local mark = math.floor(current.BestThrow / Config.TokenRewards.MilestoneStuds)
+			if mark > current.TokenMilestone then
+				tokens += mark - current.TokenMilestone
+				current.TokenMilestone = mark
+			end
+			if perfect then
+				current.PerfectCount += 1
+				if current.PerfectCount % Config.TokenRewards.PerfectsPerToken == 0 then
+					tokens += 1
+				end
+			end
+			current.RebirthTokens += tokens
 			thrownRemote:FireClient(player, {
 				Distance = distance,
 				Coins = coins,
 				Position = stopped,
 				Perfect = perfect,
 				NewBest = newBest,
+				Tokens = tokens,
+				PerfectCount = current.PerfectCount,
 			})
 			pushState(player)
 		end
@@ -493,6 +509,7 @@ local function claimDaily(player: Player)
 		return
 	end
 	data.Coins += Config.DailyReward(data.StrengthLevel, day)
+	data.RebirthTokens += Config.TokenRewards.Daily[day] or 1
 	data.DailyStreak = day
 	data.LastDaily = os.time()
 	PlayerData.Save(player)

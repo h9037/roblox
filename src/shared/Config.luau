@@ -86,14 +86,19 @@ Config.Music = {
 Config.Strength = {
 	BaseSpeed = 70, -- launch speed (studs/second) at level 1
 	SpeedPerLevel = 7,
-	MaxLevel = 150,
+	MaxLevel = 250, -- max strength reaches the end of the map (with a few rebirths)
 	CostBase = 20,
-	CostGrowth = 1.17,
+	CostGrowth = 1.17, -- each level costs 17% more...
+	LateLevel = 100, -- ...until this level,
+	LateGrowth = 1.08, -- then only 8% more, so the late levels stay reachable
 }
 
 function Config.StrengthCost(level: number): number
 	-- Price to go from `level` to `level + 1`.
-	return math.floor(Config.Strength.CostBase * Config.Strength.CostGrowth ^ (level - 1))
+	local s = Config.Strength
+	local early = math.min(level, s.LateLevel) - 1
+	local late = math.max(0, level - s.LateLevel)
+	return math.floor(s.CostBase * s.CostGrowth ^ early * s.LateGrowth ^ late)
 end
 
 function Config.LaunchSpeed(level: number): number
@@ -227,7 +232,7 @@ Config.Codes = {
 Config.Rebirth = {
 	BaseLevel = 90, -- strength needed for the first rebirth
 	LevelPerRebirth = 12, -- extra strength needed for each rebirth after that (90, 102, 114, ...)
-	BaseTokens = 3, -- tokens for rebirthing right at the required level
+	BaseTokens = 3, -- tokens for rebirthing right at the required level (+1 more per rebirth done)
 	LevelsPerToken = 3, -- +1 token for every 3 strength levels past the requirement
 	CoinBonus = 0.5, -- +50% coins per rebirth (1 rebirth = x1.5, 2 = x2, ...)
 	PowerBonus = 0.05, -- +5% throw power per rebirth, to reach farther zones
@@ -239,8 +244,15 @@ end
 
 function Config.RebirthTokens(rebirths: number, strengthLevel: number): number
 	local extra = math.max(0, strengthLevel - Config.RebirthLevel(rebirths))
-	return Config.Rebirth.BaseTokens + math.floor(extra / Config.Rebirth.LevelsPerToken)
+	return Config.Rebirth.BaseTokens + rebirths + math.floor(extra / Config.Rebirth.LevelsPerToken)
 end
+
+-- Other ways to earn Rebirth Tokens while playing.
+Config.TokenRewards = {
+	MilestoneStuds = 1000, -- +1 token each time your best throw passes a new 1,000 studs
+	PerfectsPerToken = 20, -- +1 token for every 20 PERFECT throws
+	Daily = { 1, 1, 1, 2, 1, 1, 5 }, -- tokens from the daily gift on days 1-7
+}
 
 -- Permanent upgrades bought with Rebirth Tokens (they never reset).
 -- Cost of the next level = BaseCost + CostStep * current level.

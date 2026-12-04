@@ -780,7 +780,8 @@ refreshPanels = function()
 		Ui.setButtonColor(tile, color)
 	end
 	if state.DailyReady then
-		dailyInfoText.Text = ("Day %d reward: $%s"):format(state.DailyDay, Ui.short(state.DailyReward))
+		local dayTokens = Config.TokenRewards.Daily[state.DailyDay] or 1
+		dailyInfoText.Text = ("Day %d reward: $%s + %d token%s"):format(state.DailyDay, Ui.short(state.DailyReward), dayTokens, if dayTokens == 1 then "" else "s")
 		dailyClaim.Text = "CLAIM"
 		Ui.setButtonColor(dailyClaim, Theme.Yellow)
 	else
@@ -1134,6 +1135,12 @@ thrownRemote.OnClientEvent:Connect(function(result)
 	task.delay(0.6, function()
 		Ui.pop(coinPill, 0.15)
 	end)
+	if result.Tokens and result.Tokens > 0 then
+		task.delay(if result.NewBest then 1.8 else 0.4, function()
+			showBanner(("+%d REBIRTH TOKEN%s!"):format(result.Tokens, if result.Tokens == 1 then "" else "S"), Theme.Purple)
+			Effects.sound("Buy", 1.7)
+		end)
+	end
 	if result.NewBest then
 		Effects.sound("NewBest", 1.5)
 		task.delay(0.3, function()

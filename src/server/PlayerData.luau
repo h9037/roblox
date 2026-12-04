@@ -26,6 +26,8 @@ export type Data = {
 	RebirthTokens: number, -- spent on permanent upgrades
 	Upgrades: { [string]: number }, -- upgrade id -> level
 	RedeemedCodes: { [string]: boolean },
+	PerfectCount: number, -- lifetime PERFECT throws (every 20 = 1 token)
+	TokenMilestone: number, -- highest 1,000-stud mark already paid out
 }
 
 export type Pet = { Id: string, Uid: number }
@@ -65,6 +67,8 @@ local function defaultData(): Data
 		RebirthTokens = 0,
 		Upgrades = {},
 		RedeemedCodes = {},
+		PerfectCount = 0,
+		TokenMilestone = 0,
 	}
 end
 
