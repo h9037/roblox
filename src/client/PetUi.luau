@@ -578,10 +578,18 @@ function PetUi.init(context: Context, eggsButton: TextButton, petsButton: TextBu
 
 	eggsButton.Activated:Connect(function()
 		Effects.sound("Click")
-		ctx.OpenPanel(eggsPanel)
+		if eggsPanel.Visible then
+			eggsPanel.Visible = false
+		else
+			ctx.OpenPanel(eggsPanel)
+		end
 	end)
 	petsButton.Activated:Connect(function()
 		Effects.sound("Click")
+		if petsPanel.Visible then
+			petsPanel.Visible = false
+			return
+		end
 		lastGridKey = ""
 		ctx.OpenPanel(petsPanel)
 		PetUi.refresh()

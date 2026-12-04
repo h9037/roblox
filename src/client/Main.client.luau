@@ -534,6 +534,15 @@ local function openPanel(frame: GuiObject)
 	Ui.tween(Ui.scaleOf(frame), 0.35, { Scale = fit }, Enum.EasingStyle.Back)
 end
 
+-- Menu buttons toggle: pressing the button of an open window closes it.
+local function togglePanel(frame: GuiObject)
+	if frame.Visible then
+		frame.Visible = false
+	else
+		openPanel(frame)
+	end
+end
+
 local function bodyText(parent: Instance, y: number, h: number, text: string): TextLabel
 	return make("TextLabel", {
 		Position = UDim2.fromOffset(0, y),
@@ -676,7 +685,7 @@ plusButton.Position = UDim2.new(1, 6, 0.5, 0)
 plusButton.Visible = hasPacks
 plusButton.Activated:Connect(function()
 	Effects.sound("Click")
-	openPanel(packPanel)
+	togglePanel(packPanel)
 end)
 
 -- Codes panel: type a code, press REDEEM.
@@ -709,7 +718,7 @@ redeemButton.Activated:Connect(function()
 end)
 codesButton.Activated:Connect(function()
 	Effects.sound("Click")
-	openPanel(codesPanel)
+	togglePanel(codesPanel)
 end)
 local codeRemote = remotes:WaitForChild("CodeResult") :: RemoteEvent
 codeRemote.OnClientEvent:Connect(function(ok: boolean, message: string)
@@ -783,7 +792,7 @@ end
 
 rebirthButton.Activated:Connect(function()
 	Effects.sound("Click")
-	openPanel(rebirthPanel)
+	togglePanel(rebirthPanel)
 end)
 rebirthConfirm.Activated:Connect(function()
 	if state.StrengthLevel >= Config.RebirthLevel(state.Rebirths) then
@@ -796,7 +805,7 @@ rebirthConfirm.Activated:Connect(function()
 end)
 dailyButton.Activated:Connect(function()
 	Effects.sound("Click")
-	openPanel(dailyPanel)
+	togglePanel(dailyPanel)
 end)
 dailyClaim.Activated:Connect(function()
 	if state.DailyReady then
