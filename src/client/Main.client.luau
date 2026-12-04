@@ -205,7 +205,7 @@ end
 -- Power meter: a bar with a swinging needle and a PERFECT zone at the top end.
 local meter = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, if isTouch then -110 else -124),
+	Position = UDim2.new(0.5, 0, 1, if isTouch then -152 else -168), -- sits above the hint/status text
 	Size = UDim2.fromOffset(380, 34),
 	BackgroundColor3 = Theme.Ink,
 	Visible = false,
