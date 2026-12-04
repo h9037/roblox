@@ -345,7 +345,10 @@ local function onPlayerAdded(player: Player)
 	best.Parent = leaderstats
 	leaderstats.Parent = player
 
-	PlayerData.Load(player)
+	local data = PlayerData.Load(player)
+	if RunService:IsStudio() and Config.StudioTestCoins > 0 and data.Coins < Config.StudioTestCoins then
+		data.Coins = Config.StudioTestCoins
+	end
 	if player.Parent then
 		pushState(player)
 	else

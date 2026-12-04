@@ -127,6 +127,11 @@ local upgradeBadge = make("TextLabel", {
 	Parent = upgradeButton,
 }, { Ui.corner(17), Ui.stroke(3), Ui.gradient(Theme.Pink), Ui.textStroke(2), Ui.padding(4) })
 
+-- The same "!" badge on the Shop button when a new throwable is affordable.
+local shopBadge = upgradeBadge:Clone()
+shopBadge.Visible = false
+shopBadge.Parent = shopButton
+
 -- Mobile throw button
 local throwButton = Ui.button({ Text = "THROW!", Color = Theme.Pink, Size = UDim2.fromOffset(120, 120), Parent = gui })
 throwButton.AnchorPoint = Vector2.new(1, 1)
@@ -372,6 +377,13 @@ local function refresh()
 		else ("STRENGTH UP  Lv %d\n$%s"):format(level + 1, Ui.short(cost))
 	Ui.setButtonColor(upgradeButton, if canAfford then Theme.Green else Color3.fromRGB(130, 140, 150))
 	upgradeBadge.Visible = canAfford
+	local canBuyThrowable = false
+	for _, item in Config.Throwables do
+		if not state.Owned[item.Id] and state.Coins >= item.Price then
+			canBuyThrowable = true
+		end
+	end
+	shopBadge.Visible = canBuyThrowable
 
 	passButton.Text = if state.DoubleCoins then "2x\nOWNED" else "2x\nCOINS"
 	if state.AutoThrow then
@@ -412,6 +424,9 @@ task.spawn(function()
 	while true do
 		if upgradeBadge.Visible then
 			Ui.pop(upgradeBadge, 0.3)
+		end
+		if shopBadge.Visible then
+			Ui.pop(shopBadge, 0.3)
 		end
 		task.wait(0.9)
 	end
@@ -512,6 +527,29 @@ local function showBanner(text: string, color: Color3)
 		end
 	end)
 end
+
+-- Announce once whenever a new (better) throwable becomes affordable.
+local lastAnnounced = ""
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		local best = nil
+		for _, item in Config.Throwables do
+			if not state.Owned[item.Id] and state.Coins >= item.Price then
+				best = item
+			end
+		end
+		if best and best.Id ~= lastAnnounced and not firstState then
+			lastAnnounced = best.Id
+			if not shop.Visible then
+				task.wait(1.5) -- let the throw's own banners finish first
+				showBanner("NEW: " .. best.Name .. "!", Theme.Blue)
+				Effects.sound("Buy", 1.6)
+				Ui.pop(shopButton, 0.2)
+			end
+		end
+	end
+end)
 
 launchedRemote.OnClientEvent:Connect(function(perfect: boolean)
 	Effects.sound("Throw", if perfect then 1.2 else 1)
