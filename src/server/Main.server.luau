@@ -284,7 +284,7 @@ local function throw(player: Player, charge: any)
 		* (1 + Config.UpgradeValue("Power", data.Upgrades.Power))
 		* power
 	local g = Workspace.Gravity
-	local total = speed * speed * math.sin(math.rad(Config.LaunchAngle) * 2) / g
+	local total = Config.ThrowDistance(speed, g)
 	local flight = total * Config.FlightShare
 	-- A gentle, slow arch: higher for longer throws, but never so high you
 	-- lose sight of the map.
@@ -338,7 +338,7 @@ local function throw(player: Player, charge: any)
 			rollConnection:Disconnect()
 		end
 		local stopped = ball.Position
-		local distance = Vector3.new(stopped.X - origin.X, 0, stopped.Z - origin.Z).Magnitude
+		local distance = math.min(Vector3.new(stopped.X - origin.X, 0, stopped.Z - origin.Z).Magnitude, Config.FieldLength)
 		local bonus = if perfect then Config.PerfectCoinBonus else 1
 		local coins = math.floor(distance * Config.CoinsPerStud * item.Multiplier * coinMultiplier(player) * bonus)
 		local current = PlayerData.Get(player)
@@ -347,7 +347,9 @@ local function throw(player: Player, charge: any)
 			local newBest = distance > current.BestThrow and current.TotalThrows > 1
 			if distance > current.BestThrow then
 				current.BestThrow = distance
-				Leaderboard.Submit(player, distance)
+				if not Config.StudioTesting(RunService:IsStudio()) then
+					Leaderboard.Submit(player, distance)
+				end
 			end
 			-- Rebirth Tokens from playing: new distance milestones and PERFECT throws.
 			local tokens = 0
@@ -387,6 +389,32 @@ local function throw(player: Player, charge: any)
 	local bounceAir = 0
 	local rolling = false
 
+	-- Rolling is slowed evenly by rollSlowdown, plus little bumps in the
+	-- grass that pop it up and take some speed. Boxy things slide instead of
+	-- rolling, so they drag harder.
+	local round = item.Shape == Enum.PartType.Ball
+	local drag = if round then 1 else 1.6
+	local nextBump = 0
+	local bumpRng = Random.new()
+
+	local function startRoll()
+		if rolling then
+			return
+		end
+		rolling = true
+		local v = ball.AssemblyLinearVelocity
+		ball.AssemblyLinearVelocity = flat * rollSpeed + Vector3.new(0, math.min(v.Y, 0), 0)
+		-- Grippier ground contact from here on.
+		local grip = PhysicalProperties.new(2, if round then 0.6 else 1, 0.2, 10, 1)
+		ball.CustomPhysicalProperties = grip
+		for _, piece in ball:GetDescendants() do
+			if piece:IsA("BasePart") and piece.CanCollide then
+				piece.CustomPhysicalProperties = grip
+			end
+		end
+		nextBump = os.clock() + bumpRng:NextNumber(0.2, 0.5)
+	end
+
 	local function onGround()
 		if scored then
 			return
@@ -396,27 +424,6 @@ local function throw(player: Player, charge: any)
 			landedAt = now
 			lift:Destroy()
 			landedRemote:FireClient(player, ball.Position)
-			rollConnection = RunService.Heartbeat:Connect(function(dt)
-				if not ball.Parent then
-					score()
-					return
-				end
-				local v = ball.AssemblyLinearVelocity
-				local flatV = Vector3.new(v.X, 0, v.Z)
-				local flatSpeed = flatV.Magnitude
-				if rolling and flatSpeed > 0 then
-					local slower = math.max(0, flatSpeed - rollSlowdown * dt)
-					local scale = slower / flatSpeed
-					ball.AssemblyLinearVelocity = Vector3.new(v.X * scale, v.Y, v.Z * scale)
-					ball.AssemblyAngularVelocity *= scale
-					flatSpeed = slower
-				end
-				local rolledFor = os.clock() - (landedAt :: number)
-				local fellOff = ball.Position.Y < -20
-				if fellOff or rolledFor > Config.MaxRollTime or (rolling and flatSpeed < Config.StopSpeed) then
-					score()
-				end
-			end)
 		elseif now - lastBounce < math.max(0.12, bounceAir * 0.5) then
 			return -- still the same bounce (several pieces touching at once)
 		end
@@ -427,12 +434,56 @@ local function throw(player: Player, charge: any)
 			bounceAir = 2 * up / g
 			lastBounce = now
 			ball.AssemblyLinearVelocity = flat * forwardSpeed * KEEP ^ bouncesDone + Vector3.new(0, up, 0)
-		elseif not rolling then
-			rolling = true
-			local v = ball.AssemblyLinearVelocity
-			ball.AssemblyLinearVelocity = flat * rollSpeed + Vector3.new(0, math.min(v.Y, 0), 0)
+		else
+			startRoll()
 		end
 	end
+
+	-- Watches the whole throw: the end of the map, falling off, and the roll.
+	rollConnection = RunService.Heartbeat:Connect(function(dt)
+		if scored then
+			return
+		end
+		if not ball.Parent then
+			score()
+			return
+		end
+		local pos = ball.Position
+		-- Past the finish arch or off the edge: paid right away for how far it got.
+		if -pos.Z >= Config.FieldLength - 40 or pos.Y < -20 or math.abs(pos.X) > 600 then
+			score()
+			return
+		end
+		if not landedAt then
+			return
+		end
+		local now = os.clock()
+		-- The last bounce has had time to come down: it's rolling now, even
+		-- if the touch was missed.
+		if bouncesDone >= Config.Bounces and not rolling and now - lastBounce > bounceAir + 0.15 then
+			startRoll()
+		end
+		local v = ball.AssemblyLinearVelocity
+		local flatSpeed = Vector3.new(v.X, 0, v.Z).Magnitude
+		if rolling and flatSpeed > 0 then
+			local slower = math.max(0, flatSpeed - rollSlowdown * drag * dt)
+			local up = v.Y
+			if now >= nextBump and slower > 6 then
+				-- A small bump: a little hop and a bit of lost speed.
+				nextBump = now + bumpRng:NextNumber(0.25, 0.7)
+				slower *= bumpRng:NextNumber(0.9, 0.96)
+				up = math.max(up, bumpRng:NextNumber(4, 10) * math.min(1, slower / 60))
+			end
+			local scale = slower / flatSpeed
+			ball.AssemblyLinearVelocity = Vector3.new(v.X * scale, up, v.Z * scale)
+			ball.AssemblyAngularVelocity *= scale
+			flatSpeed = slower
+		end
+		local rolledFor = now - (landedAt :: number)
+		if rolledFor > Config.MaxRollTime or (rolling and flatSpeed < Config.StopSpeed) then
+			score()
+		end
+	end)
 
 	-- Give it a moment to leave the hand before counting touches.
 	task.delay(0.15, function()
@@ -783,6 +834,9 @@ local function onPlayerAdded(player: Player)
 	local data = PlayerData.Load(player)
 	if RunService:IsStudio() and Config.StudioTestCoins > 0 and data.Coins < Config.StudioTestCoins then
 		data.Coins = Config.StudioTestCoins
+	end
+	if Config.StudioTesting(RunService:IsStudio()) then
+		Leaderboard.Remove(player) -- clear any test scores off the real board
 	end
 	if RunService:IsStudio() and Config.StudioMaxOut then
 		-- Everything at its best, to see the end game. Studio only.

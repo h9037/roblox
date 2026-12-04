@@ -17,6 +17,11 @@ Config.MaxFlightTime = 10 -- seconds in the air for the longest throws
 Config.FlightShare = 0.7 -- part of the distance covered in the air
 Config.BounceShare = 0.12 -- part covered by the bounces (the rest is the roll)
 Config.Bounces = 3
+-- Very strong throws get squeezed so even a fully maxed player lands just
+-- before the end of the map: distances up to SoftCapStart are unchanged,
+-- beyond that each extra stud counts for less and less.
+Config.SoftCapStart = 30000
+Config.SoftCapEnd = 49700 -- keep just short of FieldLength
 Config.CoinsPerStud = 0.25 -- base coins for each stud of distance
 Config.FlightTimeout = 15 -- seconds before a throw is scored wherever it is
 
@@ -48,7 +53,7 @@ Config.Theme = {
 -- Distance zones along the field, each with its own color, name and scenery
 -- (scenery is built in src/server/World.luau). Zones get longer the farther
 -- out they are, so there is always somewhere new to reach.
-Config.FieldLength = 50000
+Config.FieldLength = 50000 -- if you change this, change SoftCapEnd too
 
 Config.Zones = {
 	{ From = 0, Color = Color3.fromRGB(110, 200, 90), Name = "Backyard" },
@@ -113,6 +118,21 @@ end
 
 function Config.LaunchSpeed(level: number): number
 	return Config.Strength.BaseSpeed + Config.Strength.SpeedPerLevel * (level - 1)
+end
+
+-- How far a throw goes in total, from its launch speed.
+function Config.ThrowDistance(speed: number, gravity: number): number
+	local raw = speed * speed * math.sin(math.rad(Config.LaunchAngle) * 2) / gravity
+	local knee, top = Config.SoftCapStart, Config.SoftCapEnd
+	if raw <= knee then
+		return raw
+	end
+	return knee + (top - knee) * (1 - math.exp(-(raw - knee) / (top - knee)))
+end
+
+-- True while Studio is set to test as a new or maxed-out player.
+function Config.StudioTesting(isStudio: boolean): boolean
+	return isStudio and (Config.StudioFreshStart or Config.StudioMaxOut)
 end
 
 -- Throwables ---------------------------------------------------------------

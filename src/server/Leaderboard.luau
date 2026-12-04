@@ -149,6 +149,19 @@ function Leaderboard.Submit(player: Player, best: number)
 	end)
 end
 
+-- Take a player off the board (used for Studio test runs, so maxed-out
+-- test scores never show up for real players).
+function Leaderboard.Remove(player: Player)
+	if not store then
+		return
+	end
+	task.spawn(function()
+		pcall(function()
+			(store :: OrderedDataStore):RemoveAsync("u_" .. player.UserId)
+		end)
+	end)
+end
+
 function Leaderboard.Start()
 	buildBoard()
 	task.spawn(function()
