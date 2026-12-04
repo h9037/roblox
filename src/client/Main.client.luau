@@ -35,6 +35,8 @@ local state = {
 	AutoThrow = false,
 }
 
+local showBanner: (string, Color3) -> () -- defined further down
+
 -- Screen ---------------------------------------------------------------------------
 
 local gui = make("ScreenGui", {
@@ -287,7 +289,8 @@ local function preview(item: Config.Throwable, parent: Instance): ViewportFrame
 	return vf
 end
 
-type Card = { Frame: Frame, Buy: TextButton, Viewport: ViewportFrame }
+-- Throwables you haven't bought yet show as a black "???" mystery until purchased.
+type Card = { Frame: Frame, Buy: TextButton, Viewport: ViewportFrame, Name: TextLabel, Mult: TextLabel }
 local cards: { [string]: Card } = {}
 
 for i, item in Config.Throwables do
@@ -298,7 +301,7 @@ for i, item in Config.Throwables do
 		Parent = grid,
 	}, { Ui.corner(16), Ui.stroke(3.5), Ui.gradient(Color3.fromRGB(245, 245, 255)) })
 	local vf = preview(item, card)
-	make("TextLabel", {
+	local nameLabel = make("TextLabel", {
 		Position = UDim2.fromOffset(6, 98),
 		Size = UDim2.new(1, -12, 0, 26),
 		BackgroundTransparency = 1,
@@ -309,7 +312,7 @@ for i, item in Config.Throwables do
 		ZIndex = 7,
 		Parent = card,
 	})
-	make("TextLabel", {
+	local multLabel = make("TextLabel", {
 		Position = UDim2.fromOffset(6, 124),
 		Size = UDim2.new(1, -12, 0, 20),
 		BackgroundTransparency = 1,
@@ -332,7 +335,7 @@ for i, item in Config.Throwables do
 			Ui.shake(buy)
 		end
 	end)
-	cards[item.Id] = { Frame = card, Buy = buy, Viewport = vf }
+	cards[item.Id] = { Frame = card, Buy = buy, Viewport = vf, Name = nameLabel, Mult = multLabel }
 end
 
 -- Slowly spin the previews while the shop is open.
@@ -395,6 +398,14 @@ local function refresh()
 
 	for _, item in Config.Throwables do
 		local c = cards[item.Id]
+		local known = state.Owned[item.Id] == true
+		c.Name.Text = if known then item.Name else "???"
+		c.Mult.Text = if known then "x" .. item.Multiplier .. " coins" else "x?? coins"
+		local model = c.Viewport:FindFirstChildOfClass("Part")
+		if model then
+			model.Color = if known then item.Color else Color3.fromRGB(20, 20, 30)
+			model.Material = if known then (item.Material or Enum.Material.SmoothPlastic) else Enum.Material.SmoothPlastic
+		end
 		if state.Equipped == item.Id then
 			c.Buy.Text = "EQUIPPED"
 			Ui.setButtonColor(c.Buy, Theme.Blue)
@@ -448,6 +459,10 @@ stateRemote.OnClientEvent:Connect(function(newState)
 		for id in state.Owned do
 			if not oldOwned[id] then
 				Effects.sound("Buy", 1.5)
+				local bought = Config.GetThrowable(id)
+				if bought then
+					showBanner("YOU GOT: " .. bought.Name .. "!", Theme.Yellow)
+				end
 				local c = cards[id]
 				if c then
 					Ui.pop(c.Frame, 0.25)
@@ -508,7 +523,7 @@ local lastResult = 0
 -- Banners and throw results ---------------------------------------------------------------
 
 local bannerToken = 0
-local function showBanner(text: string, color: Color3)
+showBanner = function(text: string, color: Color3)
 	bannerToken += 1
 	local token = bannerToken
 	banner.Text = text
@@ -543,7 +558,7 @@ task.spawn(function()
 			lastAnnounced = best.Id
 			if not shop.Visible then
 				task.wait(1.5) -- let the throw's own banners finish first
-				showBanner("NEW: " .. best.Name .. "!", Theme.Blue)
+				showBanner("NEW ITEM IN THE SHOP!", Theme.Blue)
 				Effects.sound("Buy", 1.6)
 				Ui.pop(shopButton, 0.2)
 			end
