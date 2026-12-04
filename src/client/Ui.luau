@@ -162,7 +162,7 @@ end
 
 function Ui.short(n: number): string
 	n = math.floor(n)
-	local units = { { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
+	local units = { { 1e18, "Qi" }, { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
 	for _, u in units do
 		if n >= u[1] then
 			return (("%.1f%s"):format(n / u[1], u[2]):gsub("%.0(%a)", "%1"))

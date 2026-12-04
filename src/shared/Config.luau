@@ -42,7 +42,7 @@ Config.Theme = {
 -- Distance zones along the field, each with its own color, name and scenery
 -- (scenery is built in src/server/World.luau). Zones get longer the farther
 -- out they are, so there is always somewhere new to reach.
-Config.FieldLength = 25000
+Config.FieldLength = 50000
 
 Config.Zones = {
 	{ From = 0, Color = Color3.fromRGB(110, 200, 90), Name = "Backyard" },
@@ -58,6 +58,10 @@ Config.Zones = {
 	{ From = 11000, Color = Color3.fromRGB(255, 130, 200), Name = "Candy Land" },
 	{ From = 14000, Color = Color3.fromRGB(170, 230, 255), Name = "Sky Islands" },
 	{ From = 18000, Color = Color3.fromRGB(80, 60, 160), Name = "Space" },
+	{ From = 24000, Color = Color3.fromRGB(150, 140, 160), Name = "Asteroid Belt" },
+	{ From = 30000, Color = Color3.fromRGB(120, 240, 120), Name = "Alien World" },
+	{ From = 37000, Color = Color3.fromRGB(200, 80, 255), Name = "Galaxy" },
+	{ From = 44000, Color = Color3.fromRGB(255, 200, 40), Name = "Cosmic Edge" },
 }
 
 -- Built-in Studio sounds so nothing needs uploading. Swap in your own
@@ -159,6 +163,12 @@ Config.Throwables = {
 	{ Id = "UFO", Name = "UFO", Price = 9e12, Multiplier = 155000, Size = 3.6, Color = rgb(120, 255, 140), Shape = Ball, Material = Enum.Material.Foil, Unlock = 20000 },
 	{ Id = "BlackHole", Name = "Black Hole", Price = 30e12, Multiplier = 275000, Size = 3.8, Color = rgb(20, 10, 35), Shape = Ball, Material = Enum.Material.Glass, Unlock = 22500 },
 	{ Id = "MiniSun", Name = "Mini Sun", Price = 95e12, Multiplier = 480000, Size = 4, Color = rgb(255, 200, 40), Shape = Ball, Material = Enum.Material.Neon, Unlock = 24500 },
+	{ Id = "Asteroid", Name = "Asteroid", Price = 300e12, Multiplier = 840000, Size = 4, Color = rgb(130, 120, 115), Shape = Ball, Material = Enum.Material.Slate, Unlock = 27000 },
+	{ Id = "Comet", Name = "Comet", Price = 1e15, Multiplier = 1.5e6, Size = 4, Color = rgb(120, 220, 255), Shape = Ball, Material = Enum.Material.Neon, Unlock = 31000 },
+	{ Id = "AlienPod", Name = "Alien Pod", Price = 3.2e15, Multiplier = 2.6e6, Size = 4.2, Color = rgb(120, 255, 120), Shape = Ball, Material = Enum.Material.Glass, Unlock = 35000 },
+	{ Id = "Supernova", Name = "Supernova", Price = 10e15, Multiplier = 4.5e6, Size = 4.4, Color = rgb(255, 120, 220), Shape = Ball, Material = Enum.Material.Neon, Unlock = 40000 },
+	{ Id = "GalaxyOrb", Name = "Galaxy Orb", Price = 33e15, Multiplier = 8e6, Size = 4.6, Color = rgb(140, 80, 255), Shape = Ball, Material = Enum.Material.Neon, Unlock = 45000 },
+	{ Id = "BigBang", Name = "Big Bang", Price = 100e15, Multiplier = 14e6, Size = 5, Color = rgb(255, 255, 255), Shape = Ball, Material = Enum.Material.Neon, Unlock = 49000 },
 } :: { Throwable }
 
 function Config.GetThrowable(id: string): Throwable?
@@ -204,7 +214,7 @@ end
 -- 1234567 -> "1.2M" (for text on the server; the client UI uses Ui.short).
 function Config.Short(n: number): string
 	n = math.floor(n)
-	for _, u in { { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } } do
+	for _, u in { { 1e18, "Qi" }, { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } } do
 		if n >= u[1] then
 			return (("%.1f%s"):format(n / u[1], u[2]):gsub("%.0(%a)", "%1"))
 		end

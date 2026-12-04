@@ -162,7 +162,8 @@ local function pushState(player: Player)
 	if leaderstats then
 		local coins = leaderstats:FindFirstChild("Coins") :: IntValue
 		local best = leaderstats:FindFirstChild("Best") :: IntValue
-		coins.Value = math.floor(data.Coins)
+		-- IntValues top out around 9 quintillion, so cap what the board shows.
+		coins.Value = math.min(math.floor(data.Coins), 2 ^ 62)
 		best.Value = math.floor(data.BestThrow)
 		local rebirths = leaderstats:FindFirstChild("Rebirths") :: IntValue
 		rebirths.Value = data.Rebirths

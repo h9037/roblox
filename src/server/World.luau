@@ -119,6 +119,10 @@ local ZONE_STYLE: { [string]: Style } = {
 	["Candy Land"] = { Lane = Color3.fromRGB(255, 190, 220), Side = Color3.fromRGB(200, 240, 255), Material = Enum.Material.SmoothPlastic },
 	["Sky Islands"] = { Lane = Color3.fromRGB(250, 250, 255), Side = Color3.fromRGB(235, 240, 255), Material = Enum.Material.SmoothPlastic },
 	Space = { Lane = Color3.fromRGB(45, 35, 85), Side = Color3.fromRGB(30, 25, 60), Material = Enum.Material.Slate },
+	["Asteroid Belt"] = { Lane = Color3.fromRGB(110, 100, 115), Side = Color3.fromRGB(70, 65, 80), Material = Enum.Material.Slate },
+	["Alien World"] = { Lane = Color3.fromRGB(110, 220, 110), Side = Color3.fromRGB(150, 80, 200), Material = Enum.Material.Grass },
+	Galaxy = { Lane = Color3.fromRGB(60, 20, 110), Side = Color3.fromRGB(25, 10, 50), Material = Enum.Material.Glass },
+	["Cosmic Edge"] = { Lane = Color3.fromRGB(255, 220, 110), Side = Color3.fromRGB(255, 245, 210), Material = Enum.Material.SmoothPlastic, Shiny = 0.2 },
 }
 
 local function styleOf(zone): Style
@@ -168,7 +172,7 @@ local function markerDistances(): { number }
 	local z = 100
 	while z < FIELD_LENGTH do
 		table.insert(list, z)
-		z += if z < 1000 then 100 elseif z < 5000 then 250 else 500
+		z += if z < 1000 then 100 elseif z < 5000 then 250 elseif z < 25000 then 500 else 1000
 	end
 	return list
 end
@@ -581,6 +585,40 @@ local function planet(position: Vector3)
 	end
 end
 
+local function asteroid(position: Vector3)
+	local r = rng:NextNumber(10, 45)
+	local rock = decor({
+		Name = "Asteroid",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(r, r * rng:NextNumber(0.7, 1), r * rng:NextNumber(0.8, 1.1)),
+		CFrame = CFrame.new(position) * CFrame.Angles(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0),
+		Color = pick({ Color3.fromRGB(120, 110, 105), Color3.fromRGB(95, 90, 95), Color3.fromRGB(140, 125, 110) }),
+		Material = Enum.Material.Slate,
+	})
+	if rng:NextNumber() < 0.4 then
+		decor({ Name = "Crater", Shape = Enum.PartType.Ball, Size = Vector3.one * r * 0.35, CFrame = rock.CFrame * CFrame.new(0, r * 0.35, -r * 0.25), Color = Color3.fromRGB(70, 65, 70), Material = Enum.Material.Slate })
+	end
+end
+
+local function alienMushroom(x: number, z: number)
+	local h = rng:NextNumber(14, 40)
+	decor({ Name = "Stalk", Size = Vector3.new(h / 6, h, h / 6), Position = Vector3.new(x, h / 2, z), Color = Color3.fromRGB(230, 255, 220), Material = Enum.Material.SmoothPlastic })
+	decor({
+		Name = "Cap",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(h * 0.8, h * 0.35, h * 0.8),
+		Position = Vector3.new(x, h, z),
+		Color = pick({ Color3.fromRGB(120, 255, 120), Color3.fromRGB(200, 90, 255), Color3.fromRGB(60, 230, 230) }),
+		Material = Enum.Material.Neon,
+	})
+end
+
+local function starPillar(x: number, z: number, color: Color3)
+	local h = rng:NextNumber(30, 90)
+	decor({ Name = "Pillar", Size = Vector3.new(6, h, 6), Position = Vector3.new(x, h / 2, z), Color = color, Material = Enum.Material.Neon })
+	decor({ Name = "Star", Shape = Enum.PartType.Ball, Size = Vector3.one * 12, Position = Vector3.new(x, h + 6, z), Color = Theme.White, Material = Enum.Material.Neon })
+end
+
 -- Placement --------------------------------------------------------------------------
 
 -- Calls fn(x, z, side) along both edges of the lane between two distances.
@@ -671,6 +709,34 @@ local SCENERY: { [string]: (number, number) -> () } = {
 		for _ = 1, 16 do
 			planet(Vector3.new(rng:NextNumber(-700, 700), rng:NextNumber(150, 450), -rng:NextNumber(from + 200, to)))
 		end
+	end,
+	["Asteroid Belt"] = function(from, to)
+		alongSides(from, to, 30 * spacing(from), 5, 220, function(x, z) asteroid(Vector3.new(x, rng:NextNumber(0, 6), z)) end)
+		for _ = 1, 140 do
+			asteroid(Vector3.new(rng:NextNumber(-600, 600), rng:NextNumber(60, 400), -rng:NextNumber(from, to)))
+		end
+	end,
+	["Alien World"] = function(from, to)
+		alongSides(from, to, 28 * spacing(from), 6, 160, function(x, z) alienMushroom(x, z) end)
+		alongSides(from, to, 45 * spacing(from), 6, 60, function(x, z) crystal(x, z) end)
+		for _ = 1, 10 do
+			planet(Vector3.new(rng:NextNumber(-700, 700), rng:NextNumber(200, 450), -rng:NextNumber(from + 200, to)))
+		end
+	end,
+	Galaxy = function(from, to)
+		alongSides(from, to, 50 * spacing(from), 10, 200, function(x, z) starPillar(x, z, pick({ Theme.Purple, Theme.Pink, Theme.Blue })) end)
+		for _ = 1, 18 do
+			planet(Vector3.new(rng:NextNumber(-800, 800), rng:NextNumber(150, 500), -rng:NextNumber(from + 200, to)))
+		end
+	end,
+	["Cosmic Edge"] = function(from, to)
+		alongSides(from, to, 40 * spacing(from), 6, 120, function(x, z) starPillar(x, z, pick({ Theme.Yellow, Theme.Orange, Theme.White })) end)
+		-- A giant glowing finish arch at the very end of the map.
+		local endZ = -FIELD_LENGTH + 40
+		for _, side in { -1, 1 } do
+			decor({ Name = "EndPillar", Size = Vector3.new(20, 160, 20), Position = Vector3.new(side * (LANE_EDGE + 10), 80, endZ), Color = Theme.Yellow, Material = Enum.Material.Neon })
+		end
+		decor({ Name = "EndBeam", Size = Vector3.new(WIDTH + 40, 20, 20), Position = Vector3.new(0, 170, endZ), Color = Theme.Pink, Material = Enum.Material.Neon })
 	end,
 }
 
