@@ -303,7 +303,7 @@ Config.LeaderboardRefresh = 60 -- seconds
 -- Only works when playing in Roblox Studio, never in the real game: you
 -- start each Studio test with at least this many coins. Set to 0 to turn off.
 -- (If Studio saving is on, these coins do get saved to your own account.)
-Config.StudioTestCoins = 600000
+Config.StudioTestCoins = 2e12 -- TEMP: enough to max strength and rebirth. Set to 0 before launch!
 
 -- Saving -------------------------------------------------------------------
 
