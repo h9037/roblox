@@ -149,42 +149,165 @@ local function piece(model: Model, shape: Enum.PartType, size: Vector3, color: C
 	return p
 end
 
+-- Each pet gets a body plan; the rest (colors, ears, size) comes from its entry above.
+local BODY: { [string]: string } = {
+	Puppy = "quad", Kitty = "quad", Bunny = "quad", GoldPup = "quad",
+	Chick = "bird", Piggy = "quad", Cow = "quad", Unicorn = "quad",
+	Fishy = "fish", Turtle = "turtle", Shark = "fish", Kraken = "octopus",
+	Alien = "biped", Robot = "robot", StarDragon = "dragon", CosmicCat = "quad",
+}
+
+local INK = Color3.fromRGB(25, 25, 35)
+
+-- Two shiny eyes on the front of a head (head center `h`, radius `r`).
+local function eyes(model: Model, h: CFrame, r: number, color: Color3?)
+	for _, side in { -1, 1 } do
+		piece(model, Enum.PartType.Ball, Vector3.one * r * 0.42, color or INK, h * CFrame.new(side * r * 0.38, r * 0.12, -r * 0.8))
+		piece(model, Enum.PartType.Ball, Vector3.one * r * 0.14, Color3.new(1, 1, 1), h * CFrame.new(side * r * 0.38 + r * 0.08, r * 0.24, -r * 0.98), Enum.Material.Neon)
+	end
+end
+
+-- Ears, horns, fins or antennae on top of a head.
+local function headTop(model: Model, def: PetDef, h: CFrame, r: number)
+	local Ball, Block = Enum.PartType.Ball, Enum.PartType.Block
+	if def.Ears == "cat" then
+		for _, side in { -1, 1 } do
+			piece(model, Block, Vector3.new(r * 0.5, r * 0.5, r * 0.2), def.Accent, h * CFrame.new(side * r * 0.55, r * 0.8, 0) * CFrame.Angles(0, 0, math.rad(45)))
+		end
+	elseif def.Ears == "dog" then
+		for _, side in { -1, 1 } do
+			piece(model, Ball, Vector3.new(r * 0.35, r * 0.9, r * 0.5), def.Accent, h * CFrame.new(side * r * 0.95, r * 0.05, 0) * CFrame.Angles(0, 0, math.rad(side * 15)))
+		end
+	elseif def.Ears == "bunny" then
+		for _, side in { -1, 1 } do
+			piece(model, Ball, Vector3.new(r * 0.35, r * 1.4, r * 0.3), def.Color, h * CFrame.new(side * r * 0.35, r * 1.35, 0))
+			piece(model, Ball, Vector3.new(r * 0.18, r * 1, r * 0.1), def.Accent, h * CFrame.new(side * r * 0.35, r * 1.35, -r * 0.12))
+		end
+	elseif def.Ears == "horn" then
+		piece(model, Block, Vector3.new(r * 0.22, r * 0.9, r * 0.22), def.Accent, h * CFrame.new(0, r * 1.15, -r * 0.3) * CFrame.Angles(math.rad(-20), 0, 0), Enum.Material.Neon)
+	elseif def.Ears == "antenna" then
+		for _, side in { -1, 1 } do
+			piece(model, Block, Vector3.new(r * 0.1, r * 0.8, r * 0.1), def.Accent, h * CFrame.new(side * r * 0.35, r * 1.2, 0))
+			piece(model, Ball, Vector3.one * r * 0.3, def.Accent, h * CFrame.new(side * r * 0.35, r * 1.65, 0), Enum.Material.Neon)
+		end
+	end
+end
+
+local function quad(model: Model, def: PetDef, s: number, wings: boolean): BasePart
+	local Ball, Block = Enum.PartType.Ball, Enum.PartType.Block
+	local body = piece(model, Ball, Vector3.new(s * 0.8, s * 0.7, s * 1.15), def.Color, CFrame.new(0, 0, s * 0.15))
+	piece(model, Ball, Vector3.new(s * 0.6, s * 0.45, s * 0.8), def.Accent, CFrame.new(0, -s * 0.12, s * 0.1)) -- belly
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			piece(model, Ball, Vector3.new(s * 0.24, s * 0.4, s * 0.24), def.Color, CFrame.new(x * s * 0.24, -s * 0.36, s * 0.15 + z * s * 0.33))
+		end
+	end
+	piece(model, Ball, Vector3.new(s * 0.16, s * 0.16, s * 0.5), def.Accent, CFrame.new(0, s * 0.18, s * 0.75) * CFrame.Angles(math.rad(-35), 0, 0)) -- tail
+	local r = s * 0.42
+	local head = CFrame.new(0, s * 0.38, -s * 0.48)
+	piece(model, Ball, Vector3.one * r * 2, def.Color, head)
+	piece(model, Ball, Vector3.new(r * 1.1, r * 0.75, r * 0.7), def.Accent, head * CFrame.new(0, -r * 0.35, -r * 0.65)) -- muzzle
+	piece(model, Ball, Vector3.one * r * 0.28, INK, head * CFrame.new(0, -r * 0.15, -r * 1.02)) -- nose
+	eyes(model, head, r)
+	headTop(model, def, head, r)
+	if wings then
+		for _, side in { -1, 1 } do
+			piece(model, Block, Vector3.new(s * 0.9, s * 0.06, s * 0.6), def.Accent, CFrame.new(side * s * 0.6, s * 0.4, s * 0.1) * CFrame.Angles(0, 0, math.rad(side * 30)), Enum.Material.Neon)
+		end
+	end
+	return body
+end
+
+local function bird(model: Model, def: PetDef, s: number): BasePart
+	local Ball, Block = Enum.PartType.Ball, Enum.PartType.Block
+	local body = piece(model, Ball, Vector3.new(s * 0.8, s * 0.75, s * 0.85), def.Color, CFrame.new())
+	local r = s * 0.32
+	local head = CFrame.new(0, s * 0.5, -s * 0.15)
+	piece(model, Ball, Vector3.one * r * 2, def.Color, head)
+	piece(model, Block, Vector3.new(r * 0.5, r * 0.3, r * 0.6), def.Accent, head * CFrame.new(0, -r * 0.1, -r * 1.05)) -- beak
+	eyes(model, head, r)
+	for _, side in { -1, 1 } do
+		piece(model, Ball, Vector3.new(s * 0.15, s * 0.45, s * 0.5), def.Color, CFrame.new(side * s * 0.42, s * 0.05, 0) * CFrame.Angles(0, 0, math.rad(side * 20))) -- wings
+		piece(model, Block, Vector3.new(s * 0.06, s * 0.3, s * 0.06), def.Accent, CFrame.new(side * s * 0.15, -s * 0.5, 0)) -- legs
+	end
+	return body
+end
+
+local function fish(model: Model, def: PetDef, s: number): BasePart
+	local Ball, Block = Enum.PartType.Ball, Enum.PartType.Block
+	local body = piece(model, Ball, Vector3.new(s * 0.65, s * 0.8, s * 1.4), def.Color, CFrame.new())
+	piece(model, Ball, Vector3.new(s * 0.5, s * 0.4, s * 1.1), def.Accent, CFrame.new(0, -s * 0.2, -s * 0.05)) -- belly
+	piece(model, Block, Vector3.new(s * 0.08, s * 0.75, s * 0.45), def.Accent, CFrame.new(0, 0, s * 0.8) * CFrame.Angles(math.rad(45), 0, 0)) -- tail
+	piece(model, Block, Vector3.new(s * 0.08, s * 0.45, s * 0.5), def.Accent, CFrame.new(0, s * 0.45, 0) * CFrame.Angles(math.rad(25), 0, 0)) -- top fin
+	for _, side in { -1, 1 } do
+		piece(model, Block, Vector3.new(s * 0.3, s * 0.06, s * 0.25), def.Accent, CFrame.new(side * s * 0.35, -s * 0.15, -s * 0.15) * CFrame.Angles(0, 0, math.rad(side * -25)))
+		piece(model, Ball, Vector3.one * s * 0.2, INK, CFrame.new(side * s * 0.27, s * 0.12, -s * 0.45))
+		piece(model, Ball, Vector3.one * s * 0.07, Color3.new(1, 1, 1), CFrame.new(side * s * 0.34, s * 0.16, -s * 0.48), Enum.Material.Neon)
+	end
+	return body
+end
+
+local function turtle(model: Model, def: PetDef, s: number): BasePart
+	local Ball = Enum.PartType.Ball
+	local body = piece(model, Ball, Vector3.new(s * 1.05, s * 0.6, s * 1.2), def.Accent, CFrame.new(0, s * 0.05, 0)) -- shell
+	piece(model, Ball, Vector3.new(s * 1.1, s * 0.25, s * 1.25), def.Color, CFrame.new(0, -s * 0.18, 0)) -- underside
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			piece(model, Ball, Vector3.new(s * 0.3, s * 0.18, s * 0.4), def.Color, CFrame.new(x * s * 0.5, -s * 0.22, z * s * 0.4))
+		end
+	end
+	local r = s * 0.25
+	local head = CFrame.new(0, s * 0.02, -s * 0.72)
+	piece(model, Ball, Vector3.one * r * 2, def.Color, head)
+	eyes(model, head, r)
+	return body
+end
+
+local function octopus(model: Model, def: PetDef, s: number): BasePart
+	local Ball, Block = Enum.PartType.Ball, Enum.PartType.Block
+	local r = s * 0.5
+	local head = CFrame.new(0, s * 0.25, 0)
+	local body = piece(model, Ball, Vector3.new(r * 2, r * 2.3, r * 2), def.Color, head)
+	eyes(model, head, r)
+	for i = 0, 7 do
+		local a = i / 8 * math.pi * 2
+		piece(model, Block, Vector3.new(s * 0.16, s * 0.7, s * 0.16), if i % 2 == 0 then def.Color else def.Accent,
+			CFrame.new(math.cos(a) * s * 0.35, -s * 0.4, math.sin(a) * s * 0.35) * CFrame.Angles(math.sin(a) * 0.5, 0, -math.cos(a) * 0.5))
+	end
+	headTop(model, def, head, r)
+	return body
+end
+
+local function biped(model: Model, def: PetDef, s: number, blocky: boolean): BasePart
+	local Ball, Block = Enum.PartType.Ball, Enum.PartType.Block
+	local shape = if blocky then Block else Ball
+	local body = piece(model, shape, Vector3.new(s * 0.6, s * 0.7, s * 0.5), def.Color, CFrame.new(0, -s * 0.05, 0), if blocky then Enum.Material.Metal else nil)
+	piece(model, shape, Vector3.new(s * 0.35, s * 0.3, s * 0.1), def.Accent, CFrame.new(0, 0, -s * 0.25), if blocky then Enum.Material.Neon else nil) -- chest
+	for _, side in { -1, 1 } do
+		piece(model, Block, Vector3.new(s * 0.14, s * 0.45, s * 0.14), def.Color, CFrame.new(side * s * 0.4, -s * 0.05, 0) * CFrame.Angles(0, 0, math.rad(side * 15))) -- arms
+		piece(model, Block, Vector3.new(s * 0.16, s * 0.35, s * 0.16), def.Color, CFrame.new(side * s * 0.15, -s * 0.55, 0)) -- legs
+	end
+	local r = s * 0.38
+	local head = CFrame.new(0, s * 0.55, 0)
+	piece(model, shape, if blocky then Vector3.one * r * 1.8 else Vector3.new(r * 2.1, r * 1.8, r * 1.9), def.Color, head, if blocky then Enum.Material.Metal else nil)
+	eyes(model, head, r, if blocky then def.Accent else nil)
+	headTop(model, def, head, r)
+	return body
+end
+
 function Pets.BuildModel(def: PetDef): Model
 	local model = Instance.new("Model")
 	model.Name = def.Id
 	local s = def.Size
-	local Ball, Block = Enum.PartType.Ball, Enum.PartType.Block
-	local body = piece(model, Ball, Vector3.one * s, def.Color, CFrame.new())
+	local kind = BODY[def.Id] or "quad"
+	local body = if kind == "bird" then bird(model, def, s)
+		elseif kind == "fish" then fish(model, def, s)
+		elseif kind == "turtle" then turtle(model, def, s)
+		elseif kind == "octopus" then octopus(model, def, s)
+		elseif kind == "biped" then biped(model, def, s, false)
+		elseif kind == "robot" then biped(model, def, s, true)
+		else quad(model, def, s, kind == "dragon")
 	model.PrimaryPart = body
-	-- Belly patch, eyes and shine.
-	piece(model, Ball, Vector3.one * s * 0.6, def.Accent, CFrame.new(0, -s * 0.12, -s * 0.24))
-	for _, side in { -1, 1 } do
-		piece(model, Ball, Vector3.one * s * 0.22, Color3.fromRGB(25, 25, 35), CFrame.new(side * s * 0.2, s * 0.12, -s * 0.42))
-		piece(model, Ball, Vector3.one * s * 0.08, Color3.new(1, 1, 1), CFrame.new(side * s * 0.2 + 0.05, s * 0.18, -s * 0.52), Enum.Material.Neon)
-	end
-	if def.Ears == "cat" then
-		for _, side in { -1, 1 } do
-			piece(model, Block, Vector3.new(s * 0.28, s * 0.28, s * 0.12), def.Accent, CFrame.new(side * s * 0.28, s * 0.48, 0) * CFrame.Angles(0, 0, math.rad(45)))
-		end
-	elseif def.Ears == "dog" then
-		for _, side in { -1, 1 } do
-			piece(model, Ball, Vector3.new(s * 0.2, s * 0.45, s * 0.25), def.Accent, CFrame.new(side * s * 0.48, s * 0.15, 0))
-		end
-	elseif def.Ears == "bunny" then
-		for _, side in { -1, 1 } do
-			piece(model, Ball, Vector3.new(s * 0.18, s * 0.7, s * 0.18), def.Color, CFrame.new(side * s * 0.18, s * 0.75, 0))
-			piece(model, Ball, Vector3.new(s * 0.09, s * 0.5, s * 0.1), def.Accent, CFrame.new(side * s * 0.18, s * 0.75, -s * 0.06))
-		end
-	elseif def.Ears == "horn" then
-		piece(model, Block, Vector3.new(s * 0.12, s * 0.5, s * 0.12), def.Accent, CFrame.new(0, s * 0.62, -s * 0.12) * CFrame.Angles(math.rad(-15), 0, 0), Enum.Material.Neon)
-	elseif def.Ears == "fin" then
-		piece(model, Block, Vector3.new(s * 0.1, s * 0.45, s * 0.4), def.Accent, CFrame.new(0, s * 0.55, s * 0.1) * CFrame.Angles(math.rad(25), 0, 0))
-	elseif def.Ears == "antenna" then
-		for _, side in { -1, 1 } do
-			piece(model, Block, Vector3.new(s * 0.06, s * 0.4, s * 0.06), def.Accent, CFrame.new(side * s * 0.18, s * 0.6, 0))
-			piece(model, Ball, Vector3.one * s * 0.16, def.Accent, CFrame.new(side * s * 0.18, s * 0.82, 0), Enum.Material.Neon)
-		end
-	end
 	-- Rare pets sparkle.
 	if def.Rarity == "Epic" or def.Rarity == "Legendary" then
 		local sparkle = Instance.new("ParticleEmitter")
