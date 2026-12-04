@@ -32,6 +32,7 @@ local state = {
 	Equipped = "Pebble",
 	BestThrow = 0,
 	DoubleCoins = false,
+	AutoThrow = false,
 }
 
 -- Screen ---------------------------------------------------------------------------
@@ -99,6 +100,9 @@ local menuSize = UDim2.new(1, 0, 0, if isTouch then 84 else 104)
 local shopButton = Ui.button({ Text = "SHOP", Color = Theme.Blue, Size = menuSize, Parent = menu, LayoutOrder = 1 })
 local passButton = Ui.button({ Text = "2x\nCOINS", Color = Theme.Purple, Size = menuSize, Parent = menu, LayoutOrder = 2 })
 passButton.Visible = Config.GamePasses.DoubleCoins ~= 0
+local autoButton = Ui.button({ Text = "AUTO\nTHROW", Color = Theme.Orange, Size = menuSize, Parent = menu, LayoutOrder = 3 })
+autoButton.Visible = Config.GamePasses.AutoThrow ~= 0
+local autoOn = false
 
 -- Upgrade button (bottom middle)
 local upgradeButton = Ui.button({
@@ -370,6 +374,12 @@ local function refresh()
 	upgradeBadge.Visible = canAfford
 
 	passButton.Text = if state.DoubleCoins then "2x\nOWNED" else "2x\nCOINS"
+	if state.AutoThrow then
+		autoButton.Text = if autoOn then "AUTO\nON" else "AUTO\nOFF"
+		Ui.setButtonColor(autoButton, if autoOn then Theme.Green else Theme.Orange)
+	else
+		autoButton.Text = "AUTO\nTHROW"
+	end
 
 	for _, item in Config.Throwables do
 		local c = cards[item.Id]
@@ -458,12 +468,27 @@ closeButton.Activated:Connect(function()
 	Effects.sound("Click")
 	openShop(false)
 end)
+autoButton.Activated:Connect(function()
+	Effects.sound("Click")
+	if state.AutoThrow then
+		autoOn = not autoOn
+		Ui.pop(autoButton, 0.15)
+		refresh()
+	elseif Config.GamePasses.AutoThrow ~= 0 then
+		MarketplaceService:PromptGamePassPurchase(player, Config.GamePasses.AutoThrow)
+	end
+end)
 passButton.Activated:Connect(function()
 	Effects.sound("Click")
 	if Config.GamePasses.DoubleCoins ~= 0 and not state.DoubleCoins then
 		MarketplaceService:PromptGamePassPurchase(player, Config.GamePasses.DoubleCoins)
 	end
 end)
+
+-- One throw at a time: "busy" from letting go until the throw stops.
+local busy = false
+local busySince = 0
+local lastResult = 0
 
 -- Banners and throw results ---------------------------------------------------------------
 
@@ -513,6 +538,8 @@ landedRemote.OnClientEvent:Connect(function(position: Vector3)
 end)
 
 thrownRemote.OnClientEvent:Connect(function(result)
+	busy = false
+	lastResult = os.clock()
 	local big = result.Perfect or result.NewBest
 	Effects.stopFollow(1.2)
 	Effects.burst(result.Position, big)
@@ -536,6 +563,19 @@ thrownRemote.OnClientEvent:Connect(function(result)
 	hint.Visible = false
 end)
 
+local status = make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, if isTouch then -100 else -116),
+	Size = UDim2.fromOffset(300, 30),
+	BackgroundTransparency = 1,
+	Font = Ui.Font,
+	TextScaled = true,
+	TextColor3 = Theme.White,
+	Text = "",
+	Visible = false,
+	Parent = gui,
+}, { Ui.textStroke(2.5) })
+
 -- Charging and throwing ---------------------------------------------------------------------
 
 local charging = false
@@ -549,6 +589,16 @@ local function meterValue(): number
 end
 
 local function startCharge()
+	if busy and os.clock() - busySince > Config.FlightTimeout + Config.MaxRollTime + 3 then
+		busy = false -- safety: never stay stuck if a result got lost
+	end
+	if busy then
+		-- Clicking while the throw is still going snaps the camera back.
+		if Effects.isFollowing() then
+			Effects.stopFollow(0)
+		end
+		return
+	end
 	if charging or shop.Visible or os.clock() - lastSent < Config.ThrowCooldown then
 		return
 	end
@@ -565,6 +615,8 @@ local function release()
 	charging = false
 	meter.Visible = false
 	lastSent = os.clock()
+	busy = true
+	busySince = os.clock()
 	requestRemote:FireServer("Throw", meterValue())
 end
 
@@ -592,6 +644,27 @@ RunService.RenderStepped:Connect(function()
 		needle.BackgroundColor3 = if v >= Config.PerfectThreshold then Theme.Yellow else Theme.White
 	elseif hint.Visible then
 		hint.Rotation = math.sin(os.clock() * 3) * 2
+	end
+	status.Visible = busy and not hint.Visible
+	status.Text = if Effects.isFollowing()
+		then (if isTouch then "Tap THROW to skip" else "Click to skip")
+		else "Wait for it..."
+	throwButton.Text = if busy then "..." else "THROW!"
+end)
+
+-- Auto Throw (game pass): charges and lets go by itself, aiming for a random
+-- spot in the upper part of the meter.
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		if autoOn and state.AutoThrow and not busy and not charging and not shop.Visible and os.clock() - lastResult > 1.2 then
+			startCharge()
+			if charging then
+				local target = Config.AutoThrowMin + math.random() * (Config.AutoThrowMax - Config.AutoThrowMin)
+				task.wait(target / (Config.MeterSpeed * 2))
+				release()
+			end
+		end
 	end
 end)
 

@@ -53,12 +53,14 @@ Enable Studio Access to API Services*. In newer Studio this is
 | `src/client/Ui.luau` | StarterPlayerScripts > Client > Ui | Cartoon button and animation helpers. |
 | `src/client/Effects.luau` | StarterPlayerScripts > Client > Effects | Sounds, screen shake, particles, chase camera. |
 
-## Turning on the 2x Coins game pass
+## Turning on the game passes
 
 1. Publish the game, then in the [Creator Hub](https://create.roblox.com/dashboard/creations)
    open it and go to *Monetization > Passes* and create a pass.
-2. Copy its ID into `Config.GamePasses.DoubleCoins` in `src/shared/Config.luau`.
-   The button appears in game automatically.
+2. Copy its ID into `src/shared/Config.luau` under `Config.GamePasses`:
+   - `DoubleCoins`: doubles all coins earned.
+   - `AutoThrow`: throws automatically, one after another; players switch it on and off with the AUTO button.
+   Each button appears in game as soon as its ID is filled in.
 
 ## Building your own map
 

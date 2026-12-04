@@ -53,6 +53,10 @@ function Effects.follow(part: BasePart)
 	followUntil = os.clock() + Config.FlightTimeout + Config.MaxRollTime
 end
 
+function Effects.isFollowing(): boolean
+	return followTarget ~= nil
+end
+
 function Effects.stopFollow(delaySeconds: number)
 	followUntil = math.min(followUntil, os.clock() + delaySeconds)
 end

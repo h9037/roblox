@@ -96,12 +96,15 @@ local function pushState(player: Player)
 		Equipped = data.Equipped,
 		BestThrow = data.BestThrow,
 		DoubleCoins = ownsPass(player, "DoubleCoins"),
+		AutoThrow = ownsPass(player, "AutoThrow"),
 	})
 end
 
 -- Throwing ------------------------------------------------------------------
 
 local lastThrow: { [Player]: number } = {}
+-- One throw at a time: a new throw is only allowed once the last one stopped.
+local activeThrow: { [Player]: boolean } = {}
 
 local function throw(player: Player, charge: any)
 	local data = PlayerData.Get(player)
@@ -113,10 +116,11 @@ local function throw(player: Player, charge: any)
 	end
 
 	local now = os.clock()
-	if now - (lastThrow[player] or 0) < Config.ThrowCooldown then
+	if activeThrow[player] or now - (lastThrow[player] or 0) < Config.ThrowCooldown then
 		return
 	end
 	lastThrow[player] = now
+	activeThrow[player] = true
 
 	-- Never trust the client's number: clamp it.
 	local meter = if type(charge) == "number" and charge == charge then math.clamp(charge, 0, 1) else 0
@@ -185,6 +189,7 @@ local function throw(player: Player, charge: any)
 			return
 		end
 		scored = true
+		activeThrow[player] = nil
 		if rollConnection then
 			rollConnection:Disconnect()
 		end
@@ -254,11 +259,8 @@ local function throw(player: Player, charge: any)
 		end)
 	end)
 	-- Safety net in case it never touches anything.
-	task.delay(Config.FlightTimeout + Config.MaxRollTime, function()
-		if ball.Parent then
-			score()
-		end
-	end)
+	-- (Always runs, so a lost throw can never block the next one.)
+	task.delay(Config.FlightTimeout + Config.MaxRollTime, score)
 end
 
 -- Shop ------------------------------------------------------------------------
@@ -351,6 +353,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	PlayerData.Release(player)
 	lastThrow[player] = nil
+	activeThrow[player] = nil
 	passCache[player] = nil
 end)
 

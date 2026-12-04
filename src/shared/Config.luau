@@ -118,7 +118,13 @@ end
 
 Config.GamePasses = {
 	DoubleCoins = 0,
+	AutoThrow = 0, -- throws for you over and over (players can turn it on/off)
 }
+
+-- How Auto Throw aims: it lets go somewhere in this part of the meter,
+-- so it's handy but a skilled player timing PERFECT still does better.
+Config.AutoThrowMin = 0.6
+Config.AutoThrowMax = 0.92
 
 Config.DoubleCoinsMultiplier = 2
 
