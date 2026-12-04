@@ -144,9 +144,9 @@ end
 -- While an ID is 0 the pass is simply switched off.
 
 Config.GamePasses = {
-	DoubleCoins = 0,
-	AutoThrow = 0, -- throws for you over and over (players can turn it on/off)
-	ExtraPetSlots = 0, -- +2 pets out at once
+	DoubleCoins = 2108610315,
+	AutoThrow = 2108975573, -- throws for you over and over (players can turn it on/off)
+	ExtraPetSlots = 2108382336, -- +2 pets out at once
 }
 
 -- How Auto Throw aims: it lets go somewhere in this part of the meter,
@@ -161,9 +161,9 @@ Config.DoubleCoinsMultiplier = 2
 -- and paste its ID here. The coins grow with the player's strength level so
 -- a pack is always worth having. The shop button hides while all IDs are 0.
 Config.CoinPacks = {
-	{ Name = "Pile of Coins", ProductId = 0, Strength = 3 }, -- worth ~3 strength upgrades
-	{ Name = "Bag of Coins", ProductId = 0, Strength = 12 },
-	{ Name = "Vault of Coins", ProductId = 0, Strength = 40 },
+	{ Name = "Pile of Coins", ProductId = 3739298519, Strength = 3 }, -- worth ~3 strength upgrades
+	{ Name = "Bag of Coins", ProductId = 3739298798, Strength = 12 },
+	{ Name = "Vault of Coins", ProductId = 3739298932, Strength = 40 },
 }
 
 function Config.CoinPackAmount(pack: { Strength: number }, strengthLevel: number): number
