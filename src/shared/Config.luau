@@ -39,15 +39,25 @@ Config.Theme = {
 	White = Color3.fromRGB(255, 255, 255),
 }
 
--- Distance zones painted on the field, each with its own color and name.
+-- Distance zones along the field, each with its own color, name and scenery
+-- (scenery is built in src/server/World.luau). Zones get longer the farther
+-- out they are, so there is always somewhere new to reach.
+Config.FieldLength = 25000
+
 Config.Zones = {
 	{ From = 0, Color = Color3.fromRGB(110, 200, 90), Name = "Backyard" },
-	{ From = 100, Color = Color3.fromRGB(255, 210, 63), Name = "Park" },
-	{ From = 300, Color = Color3.fromRGB(255, 140, 60), Name = "Town" },
-	{ From = 700, Color = Color3.fromRGB(255, 77, 141), Name = "City" },
-	{ From = 1500, Color = Color3.fromRGB(155, 92, 255), Name = "Mountains" },
-	{ From = 3000, Color = Color3.fromRGB(47, 168, 255), Name = "Ocean" },
-	{ From = 5500, Color = Color3.fromRGB(40, 40, 70), Name = "Space?!" },
+	{ From = 150, Color = Color3.fromRGB(255, 210, 63), Name = "Park" },
+	{ From = 400, Color = Color3.fromRGB(255, 140, 60), Name = "Town" },
+	{ From = 800, Color = Color3.fromRGB(255, 77, 141), Name = "City" },
+	{ From = 1500, Color = Color3.fromRGB(230, 160, 60), Name = "Farm" },
+	{ From = 2500, Color = Color3.fromRGB(240, 200, 110), Name = "Desert" },
+	{ From = 3500, Color = Color3.fromRGB(155, 92, 255), Name = "Mountains" },
+	{ From = 5000, Color = Color3.fromRGB(150, 220, 255), Name = "Tundra" },
+	{ From = 6500, Color = Color3.fromRGB(47, 168, 255), Name = "Ocean" },
+	{ From = 8500, Color = Color3.fromRGB(255, 80, 40), Name = "Volcano" },
+	{ From = 11000, Color = Color3.fromRGB(255, 130, 200), Name = "Candy Land" },
+	{ From = 14000, Color = Color3.fromRGB(170, 230, 255), Name = "Sky Islands" },
+	{ From = 18000, Color = Color3.fromRGB(80, 60, 160), Name = "Space" },
 }
 
 -- Built-in Studio sounds so nothing needs uploading. Swap in your own

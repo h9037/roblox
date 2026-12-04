@@ -41,8 +41,12 @@ launchedRemote.Name = "Launched"
 launchedRemote.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
-local projectiles = Instance.new("Folder")
+-- Thrown objects live in a "persistent" model so they keep showing on
+-- everyone's screen however far they fly (Roblox normally only loads parts
+-- near your character).
+local projectiles = Instance.new("Model")
 projectiles.Name = "Projectiles"
+projectiles.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 projectiles.Parent = Workspace
 
 -- Game passes ---------------------------------------------------------------
@@ -171,6 +175,7 @@ local function throw(player: Player, charge: any)
 	ball:SetAttribute("Perfect", perfect)
 	ball.CFrame = CFrame.new(origin)
 	ball.Parent = projectiles
+	player.ReplicationFocus = ball -- load the world around the ball, not just the player
 	ball:SetNetworkOwner(nil) -- the server simulates it, so clients can't fake a landing
 	ball.AssemblyLinearVelocity = direction * Config.LaunchSpeed(data.StrengthLevel) * power
 
@@ -190,6 +195,9 @@ local function throw(player: Player, charge: any)
 		end
 		scored = true
 		activeThrow[player] = nil
+		if player.ReplicationFocus == ball then
+			player.ReplicationFocus = nil
+		end
 		if rollConnection then
 			rollConnection:Disconnect()
 		end
