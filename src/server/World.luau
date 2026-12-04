@@ -731,7 +731,6 @@ local function buildLaunchPad()
 	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.Duration = 0
 	spawn.Parent = currentParent
-	decor({ Name = "Arrow", Size = Vector3.new(8, 0.3, 26), Position = Vector3.new(0, 0.2, -22), Color = Theme.White, Material = Enum.Material.Neon })
 
 	-- Glass walls keep players on the pad; throws pass straight through.
 	local PEN_HALF_X, PEN_FRONT, PEN_BACK, PEN_HEIGHT = 18, 4, 38, 14
@@ -801,9 +800,13 @@ function World.Build()
 		return
 	end
 
-	local baseplate = Workspace:FindFirstChild("Baseplate")
-	if baseplate then
-		baseplate:Destroy()
+	-- Remove the grey Baseplate and SpawnLocation that come with a new
+	-- Studio place; the game builds its own ground and pink spawn pad.
+	for _, name in { "Baseplate", "SpawnLocation" } do
+		local leftover = Workspace:FindFirstChild(name)
+		if leftover then
+			leftover:Destroy()
+		end
 	end
 
 	-- Roblox normally only loads parts near each player, which is why the
