@@ -47,13 +47,22 @@ local function part(props: { [string]: any }): BasePart
 	p.Anchored = true
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
-	if props.Shape then
+	-- Roblox balls are always perfectly round. For a stretched ball (an
+	-- oval), use a block with a sphere mesh inside instead.
+	local size = props.Size :: Vector3?
+	local oval = props.Shape == Enum.PartType.Ball and size ~= nil and (size.X ~= size.Y or size.Y ~= size.Z)
+	if props.Shape and not oval then
 		(p :: any).Shape = props.Shape -- set shape before size so the size sticks
 	end
 	for k, v in props do
 		if k ~= "ClassName" and k ~= "Shape" then
 			(p :: any)[k] = v
 		end
+	end
+	if oval then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
 	end
 	if not props.Parent then
 		p.Parent = currentParent
@@ -112,7 +121,7 @@ local ZONE_STYLE: { [string]: Style } = {
 	City = { Lane = Color3.fromRGB(120, 125, 140), Side = Color3.fromRGB(95, 100, 115), Material = Enum.Material.Concrete },
 	Farm = { Lane = Color3.fromRGB(170, 200, 90), Side = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Grass },
 	Desert = { Lane = Color3.fromRGB(240, 210, 140), Side = Color3.fromRGB(225, 190, 120), Material = Enum.Material.Sand },
-	Mountains = { Lane = Color3.fromRGB(95, 160, 85), Side = Color3.fromRGB(80, 135, 75), Material = Enum.Material.Grass },
+	Waterfalls = { Lane = Color3.fromRGB(95, 175, 90), Side = Color3.fromRGB(70, 150, 90), Material = Enum.Material.Grass },
 	Tundra = { Lane = Color3.fromRGB(235, 245, 255), Side = Color3.fromRGB(215, 230, 245), Material = Enum.Material.Snow },
 	Ocean = { Lane = Color3.fromRGB(45, 150, 235), Side = Color3.fromRGB(30, 120, 210), Material = Enum.Material.SmoothPlastic, Shiny = 0.15 },
 	Volcano = { Lane = Color3.fromRGB(70, 55, 55), Side = Color3.fromRGB(45, 35, 35), Material = Enum.Material.Basalt },
@@ -523,14 +532,29 @@ local function candyCane(x: number, z: number)
 	decor({ Name = "CaneHook", Size = Vector3.new(10, 3, 3), Position = Vector3.new(x + 3.5, h, z), Color = Color3.fromRGB(230, 40, 60) })
 end
 
+-- A fluffy cloud: a wide flat base with lots of overlapping puffs on top,
+-- biggest in the middle, so it reads as one cloud instead of loose balls.
 local function cloudPuff(position: Vector3, size: number)
-	for _ = 1, 4 do
+	local white = Color3.fromRGB(250, 252, 255)
+	decor({
+		Name = "CloudBase",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(size * 3.2, size * 0.7, size * 1.6),
+		Position = position,
+		Color = white,
+		Material = Enum.Material.SmoothPlastic,
+		CastShadow = false,
+	})
+	local puffs = rng:NextInteger(7, 10)
+	for i = 1, puffs do
+		local t = (i - 1) / (puffs - 1) * 2 - 1 -- -1 .. 1 across the cloud
+		local s = size * (1.15 - math.abs(t) * 0.55) * rng:NextNumber(0.85, 1.1)
 		decor({
-			Name = "Cloud",
+			Name = "CloudPuff",
 			Shape = Enum.PartType.Ball,
-			Size = Vector3.one * rng:NextNumber(size * 0.6, size),
-			Position = position + Vector3.new(rng:NextNumber(-size, size), rng:NextNumber(-size * 0.2, size * 0.2), rng:NextNumber(-size * 0.6, size * 0.6)),
-			Color = Theme.White,
+			Size = Vector3.new(s * 1.15, s, s),
+			Position = position + Vector3.new(t * size * 1.25, s * 0.25 + rng:NextNumber(0, size * 0.15), rng:NextNumber(-size * 0.35, size * 0.35)),
+			Color = white,
 			Material = Enum.Material.SmoothPlastic,
 			CastShadow = false,
 		})
@@ -619,6 +643,117 @@ local function starPillar(x: number, z: number, color: Color3)
 	decor({ Name = "Star", Shape = Enum.PartType.Ball, Size = Vector3.one * 12, Position = Vector3.new(x, h + 6, z), Color = Theme.White, Material = Enum.Material.Neon })
 end
 
+-- Farm animals and machines --------------------------------------------------------
+
+local function legs(x: number, z: number, w: number, d: number, h: number, color: Color3, yaw: CFrame)
+	for _, dx in { -1, 1 } do
+		for _, dz in { -1, 1 } do
+			decor({ Name = "Leg", Size = Vector3.new(w * 0.18, h, w * 0.18), CFrame = CFrame.new(x, h / 2, z) * yaw * CFrame.new(dx * w * 0.32, 0, dz * d * 0.35), Color = color })
+		end
+	end
+end
+
+local function cow(x: number, z: number)
+	local yaw = CFrame.Angles(0, math.rad(rng:NextNumber(0, 360)), 0)
+	local base = CFrame.new(x, 0, z) * yaw
+	legs(x, z, 4, 7, 3, Color3.fromRGB(240, 240, 240), yaw)
+	decor({ Name = "CowBody", Size = Vector3.new(4, 3.2, 7), CFrame = base * CFrame.new(0, 4.4, 0), Color = Color3.fromRGB(250, 250, 250) })
+	for _ = 1, 3 do
+		decor({ Name = "CowSpot", Size = Vector3.new(4.1, rng:NextNumber(1, 1.8), rng:NextNumber(1.2, 2.5)), CFrame = base * CFrame.new(0, 4.4 + rng:NextNumber(-0.6, 0.8), rng:NextNumber(-2.5, 2.5)), Color = Color3.fromRGB(35, 35, 40) })
+	end
+	decor({ Name = "CowHead", Size = Vector3.new(2.6, 2.6, 2.6), CFrame = base * CFrame.new(0, 5.6, -4.6), Color = Color3.fromRGB(250, 250, 250) })
+	decor({ Name = "CowNose", Size = Vector3.new(2.4, 1.2, 1), CFrame = base * CFrame.new(0, 4.9, -6), Color = Color3.fromRGB(255, 170, 180) })
+end
+
+local function sheep(x: number, z: number)
+	local yaw = CFrame.Angles(0, math.rad(rng:NextNumber(0, 360)), 0)
+	local base = CFrame.new(x, 0, z) * yaw
+	legs(x, z, 3, 4, 2, Color3.fromRGB(40, 40, 45), yaw)
+	decor({ Name = "Wool", Shape = Enum.PartType.Ball, Size = Vector3.new(3.6, 3, 4.8), CFrame = base * CFrame.new(0, 3.2, 0), Color = Color3.fromRGB(245, 245, 240) })
+	decor({ Name = "SheepHead", Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.8, 2), CFrame = base * CFrame.new(0, 3.8, -2.6), Color = Color3.fromRGB(40, 40, 45) })
+end
+
+local function pig(x: number, z: number)
+	local yaw = CFrame.Angles(0, math.rad(rng:NextNumber(0, 360)), 0)
+	local base = CFrame.new(x, 0, z) * yaw
+	local pink = Color3.fromRGB(255, 170, 185)
+	legs(x, z, 3, 4, 1.4, pink, yaw)
+	decor({ Name = "PigBody", Shape = Enum.PartType.Ball, Size = Vector3.new(3.2, 2.8, 4.6), CFrame = base * CFrame.new(0, 2.6, 0), Color = pink })
+	decor({ Name = "Snout", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 1.4, 1.4), CFrame = base * CFrame.new(0, 2.8, -2.4) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(240, 130, 150) })
+end
+
+local function chicken(x: number, z: number)
+	decor({ Name = "Chicken", Shape = Enum.PartType.Ball, Size = Vector3.new(1.4, 1.6, 1.8), Position = Vector3.new(x, 0.9, z), Color = Theme.White })
+	decor({ Name = "Comb", Size = Vector3.new(0.2, 0.5, 0.6), Position = Vector3.new(x, 1.9, z - 0.5), Color = Color3.fromRGB(220, 40, 40) })
+end
+
+local function tractor(x: number, z: number)
+	local yaw = CFrame.Angles(0, math.rad(rng:NextNumber(0, 360)), 0)
+	local base = CFrame.new(x, 0, z) * yaw
+	local body = pick({ Color3.fromRGB(60, 160, 60), Color3.fromRGB(210, 50, 40) })
+	decor({ Name = "TractorBody", Size = Vector3.new(5, 4, 10), CFrame = base * CFrame.new(0, 4, -1), Color = body })
+	decor({ Name = "TractorCab", Size = Vector3.new(5, 5, 4), CFrame = base * CFrame.new(0, 8.5, 2), Color = body, Transparency = 0.2 })
+	decor({ Name = "CabRoof", Size = Vector3.new(5.6, 0.6, 4.6), CFrame = base * CFrame.new(0, 11.2, 2), Color = Color3.fromRGB(240, 240, 240) })
+	decor({ Name = "Exhaust", Shape = Enum.PartType.Cylinder, Size = Vector3.new(4, 0.7, 0.7), CFrame = base * CFrame.new(1.6, 8, -4) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(60, 60, 60) })
+	for _, side in { -1, 1 } do
+		decor({ Name = "BigWheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 7, 7), CFrame = base * CFrame.new(side * 3.3, 3.5, 2.5), Color = Color3.fromRGB(30, 30, 35) })
+		decor({ Name = "SmallWheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 4, 4), CFrame = base * CFrame.new(side * 3, 2, -4.5), Color = Color3.fromRGB(30, 30, 35) })
+	end
+end
+
+local function windmill(x: number, z: number)
+	decor({ Name = "WindmillTower", Size = Vector3.new(3, 46, 3), Position = Vector3.new(x, 23, z), Color = Color3.fromRGB(220, 220, 225), Material = Enum.Material.Metal })
+	local hub = CFrame.new(x, 46, z + 2.5)
+	decor({ Name = "Hub", Shape = Enum.PartType.Ball, Size = Vector3.one * 3, CFrame = hub, Color = Color3.fromRGB(200, 60, 50) })
+	local spin = rng:NextNumber(0, 120)
+	for i = 0, 2 do
+		decor({ Name = "Blade", Size = Vector3.new(2.2, 18, 0.4), CFrame = hub * CFrame.Angles(0, 0, math.rad(spin + i * 120)) * CFrame.new(0, 9, 0), Color = Theme.White })
+	end
+end
+
+-- Waterfalls ---------------------------------------------------------------------------
+
+local function waterfall(x: number, z: number, side: number)
+	local h = rng:NextNumber(90, 180)
+	local w = rng:NextNumber(70, 130)
+	local rock = Color3.fromRGB(rng:NextInteger(110, 135), rng:NextInteger(105, 125), rng:NextInteger(95, 115))
+	-- The cliff, with the falling water on its face toward the lane.
+	decor({ Name = "Cliff", Size = Vector3.new(60, h, w), Position = Vector3.new(x + side * 30, h / 2 - 2, z), Color = rock, Material = Enum.Material.Rock })
+	decor({ Name = "CliffTop", Size = Vector3.new(64, 4, w + 4), Position = Vector3.new(x + side * 30, h, z), Color = Color3.fromRGB(80, 160, 80), Material = Enum.Material.Grass })
+	local fallW = w * rng:NextNumber(0.3, 0.5)
+	decor({
+		Name = "Waterfall",
+		Size = Vector3.new(2, h - 2, fallW),
+		Position = Vector3.new(x - side * 1.2, h / 2, z),
+		Color = Color3.fromRGB(130, 210, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.25,
+	})
+	decor({ Name = "WaterShine", Size = Vector3.new(0.4, h - 4, fallW * 0.5), Position = Vector3.new(x - side * 2.4, h / 2, z), Color = Color3.fromRGB(230, 250, 255), Material = Enum.Material.Neon, Transparency = 0.5 })
+	-- Pool and spray at the bottom.
+	decor({
+		Name = "Pool",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1, fallW * 1.6, fallW * 1.6),
+		CFrame = CFrame.new(x - side * fallW * 0.6, 0.1, z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(60, 170, 240),
+		Material = Enum.Material.Glass,
+		Transparency = 0.15,
+	})
+	for _ = 1, 4 do
+		local s = rng:NextNumber(8, 16)
+		decor({
+			Name = "Spray",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(s * 1.4, s * 0.7, s),
+			Position = Vector3.new(x - side * rng:NextNumber(2, fallW * 0.5), s * 0.2, z + rng:NextNumber(-fallW * 0.4, fallW * 0.4)),
+			Color = Theme.White,
+			Transparency = 0.2,
+			CastShadow = false,
+		})
+	end
+end
+
 -- Placement --------------------------------------------------------------------------
 
 -- Calls fn(x, z, side) along both edges of the lane between two distances.
@@ -666,14 +801,31 @@ local SCENERY: { [string]: (number, number) -> () } = {
 		alongSides(from, to, 30, 20, 120, function(x, z) hayBale(x, z) end)
 		alongSides(from, to, 140, 40, 60, function(x, z, side) barn(x, z, side) end)
 		alongSides(from, to, 90, 140, 300, function(x, z) cropRows(x, z) end)
+		-- Animals in the fields, plus tractors and windmills.
+		alongSides(from, to, 26, 14, 110, function(x, z)
+			local r = rng:NextNumber()
+			if r < 0.35 then
+				cow(x, z)
+			elseif r < 0.6 then
+				sheep(x, z)
+			elseif r < 0.8 then
+				pig(x, z)
+			else
+				for _ = 1, 3 do
+					chicken(x + rng:NextNumber(-4, 4), z + rng:NextNumber(-4, 4))
+				end
+			end
+		end)
+		alongSides(from, to, 160, 20, 90, function(x, z) tractor(x, z) end)
+		alongSides(from, to, 220, 110, 200, function(x, z) windmill(x, z) end)
 	end,
 	Desert = function(from, to)
 		alongSides(from, to, 24 * spacing(from), 8, 80, function(x, z) cactus(x, z) end)
 		alongSides(from, to, 300, 160, 300, function(x, z) pyramid(x, z, rng:NextNumber(80, 160)) end)
 	end,
-	Mountains = function(from, to)
+	Waterfalls = function(from, to)
 		alongSides(from, to, 20 * spacing(from), 6, 30, function(x, z) pine(x, z, false) end)
-		alongSides(from, to, 170, 280, 440, function(x, z) mountain(x, z, rng:NextNumber(160, 320), false) end)
+		alongSides(from, to, 140, 60, 80, function(x, z, side) waterfall(x, z, side) end)
 	end,
 	Tundra = function(from, to)
 		alongSides(from, to, 26 * spacing(from), 6, 30, function(x, z) pine(x, z, true) end)
@@ -755,17 +907,6 @@ local function buildScenery()
 	-- Clouds and balloons over the early zones.
 	for _ = 1, 50 do
 		cloudPuff(Vector3.new(rng:NextNumber(-600, 600), rng:NextNumber(150, 280), -rng:NextNumber(0, 11000)), 40)
-	end
-	for _ = 1, 30 do
-		decor({
-			Name = "Balloon",
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(6, 7, 6),
-			Position = Vector3.new(rng:NextNumber(-LANE_EDGE, LANE_EDGE), rng:NextNumber(30, 90), -rng:NextNumber(50, 1500)),
-			Color = pick({ Theme.Pink, Theme.Yellow, Theme.Blue, Theme.Purple, Theme.Orange }),
-			Material = Enum.Material.SmoothPlastic,
-			Reflectance = 0.1,
-		})
 	end
 end
 

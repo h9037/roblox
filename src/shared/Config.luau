@@ -51,7 +51,7 @@ Config.Zones = {
 	{ From = 800, Color = Color3.fromRGB(255, 77, 141), Name = "City" },
 	{ From = 1500, Color = Color3.fromRGB(230, 160, 60), Name = "Farm" },
 	{ From = 2500, Color = Color3.fromRGB(240, 200, 110), Name = "Desert" },
-	{ From = 3500, Color = Color3.fromRGB(155, 92, 255), Name = "Mountains" },
+	{ From = 3500, Color = Color3.fromRGB(60, 190, 255), Name = "Waterfalls" },
 	{ From = 5000, Color = Color3.fromRGB(150, 220, 255), Name = "Tundra" },
 	{ From = 6500, Color = Color3.fromRGB(47, 168, 255), Name = "Ocean" },
 	{ From = 8500, Color = Color3.fromRGB(255, 80, 40), Name = "Volcano" },

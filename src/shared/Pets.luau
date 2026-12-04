@@ -127,8 +127,15 @@ end
 
 local function piece(model: Model, shape: Enum.PartType, size: Vector3, color: Color3, offset: CFrame, material: Enum.Material?): BasePart
 	local p = Instance.new("Part")
-	p.Shape = shape
+	-- Roblox balls are always round, so stretched ones use a sphere mesh.
+	local oval = shape == Enum.PartType.Ball and (size.X ~= size.Y or size.Y ~= size.Z)
+	p.Shape = if oval then Enum.PartType.Block else shape
 	p.Size = size
+	if oval then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+	end
 	p.Color = color
 	p.Material = material or Enum.Material.SmoothPlastic
 	p.Anchored = true
