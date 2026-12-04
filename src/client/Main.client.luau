@@ -20,6 +20,7 @@ local requestRemote = remotes:WaitForChild("Request") :: RemoteEvent
 local stateRemote = remotes:WaitForChild("State") :: RemoteEvent
 local thrownRemote = remotes:WaitForChild("Thrown") :: RemoteEvent
 local launchedRemote = remotes:WaitForChild("Launched") :: RemoteEvent
+local landedRemote = remotes:WaitForChild("Landed") :: RemoteEvent
 
 local player = Players.LocalPlayer
 local isTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -504,9 +505,16 @@ projectiles.ChildAdded:Connect(function(child)
 	end
 end)
 
+-- First bounce: a thump and a puff of dust, then it keeps rolling.
+landedRemote.OnClientEvent:Connect(function(position: Vector3)
+	Effects.burst(position, false)
+	Effects.shake(0.8)
+	Effects.sound("Land", 0.9)
+end)
+
 thrownRemote.OnClientEvent:Connect(function(result)
 	local big = result.Perfect or result.NewBest
-	Effects.stopFollow(0.9)
+	Effects.stopFollow(1.2)
 	Effects.burst(result.Position, big)
 	Effects.shake(if big then 2 else 1)
 	Effects.sound("Land", if big then 1.4 else 1.1)

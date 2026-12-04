@@ -5,6 +5,7 @@
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -18,7 +19,8 @@ World.Build()
 -- Request: client -> server, (action: string, arg: any)
 -- State:   server -> client, full snapshot of that player's progress
 -- Launched: server -> client, a throw just left your hand (perfect: boolean)
--- Thrown:  server -> client, result of a throw (distance, coins)
+-- Landed:  server -> client, the throw first hit the ground (position)
+-- Thrown:  server -> client, the throw stopped rolling: result (distance, coins)
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
@@ -31,6 +33,9 @@ stateRemote.Parent = remotes
 local thrownRemote = Instance.new("RemoteEvent")
 thrownRemote.Name = "Thrown"
 thrownRemote.Parent = remotes
+local landedRemote = Instance.new("RemoteEvent")
+landedRemote.Name = "Landed"
+landedRemote.Parent = remotes
 local launchedRemote = Instance.new("RemoteEvent")
 launchedRemote.Name = "Launched"
 launchedRemote.Parent = remotes
@@ -136,7 +141,7 @@ local function throw(player: Player, charge: any)
 	ball.Color = item.Color
 	ball.Material = Enum.Material.SmoothPlastic
 	ball.CanQuery = false
-	ball.CustomPhysicalProperties = PhysicalProperties.new(2, 1, 0, 1, 100) -- no bounce
+	ball.CustomPhysicalProperties = PhysicalProperties.new(2, Config.RollFriction, Config.Bounciness, 10, 10)
 
 	-- A colorful trail behind the throw that everyone can see.
 	local a0 = Instance.new("Attachment")
@@ -168,14 +173,23 @@ local function throw(player: Player, charge: any)
 	data.TotalThrows += 1
 	launchedRemote:FireClient(player, perfect)
 
+	-- The throw has three stages: flying, then bouncing/rolling after it
+	-- first hits the ground, then scored once it has (nearly) stopped.
+	-- Distance is measured where it stops, so the roll counts.
 	local scored = false
+	local landedAt: number? = nil
+	local rollConnection: RBXScriptConnection? = nil
+
 	local function score()
 		if scored then
 			return
 		end
 		scored = true
-		local landed = ball.Position
-		local distance = Vector3.new(landed.X - origin.X, 0, landed.Z - origin.Z).Magnitude
+		if rollConnection then
+			rollConnection:Disconnect()
+		end
+		local stopped = ball.Position
+		local distance = Vector3.new(stopped.X - origin.X, 0, stopped.Z - origin.Z).Magnitude
 		local bonus = if perfect then Config.PerfectCoinBonus else 1
 		local coins = math.floor(distance * Config.CoinsPerStud * item.Multiplier * coinMultiplier(player) * bonus)
 		local current = PlayerData.Get(player)
@@ -188,16 +202,41 @@ local function throw(player: Player, charge: any)
 			thrownRemote:FireClient(player, {
 				Distance = distance,
 				Coins = coins,
-				Position = landed,
+				Position = stopped,
 				Perfect = perfect,
 				NewBest = newBest,
 			})
 			pushState(player)
 		end
-		ball.Anchored = true
 		trail.Enabled = false
-		task.delay(2, function()
+		task.delay(2.5, function()
 			ball:Destroy()
+		end)
+	end
+
+	local function startRolling()
+		if landedAt or scored then
+			return
+		end
+		landedAt = os.clock()
+		landedRemote:FireClient(player, ball.Position)
+		-- Real balls would roll forever on flat ground, so slow it down a
+		-- little every frame (like grass friction) until it stops.
+		rollConnection = RunService.Heartbeat:Connect(function(dt)
+			if not ball.Parent then
+				score()
+				return
+			end
+			local v = ball.AssemblyLinearVelocity
+			local keep = math.max(0, 1 - Config.RollDamping * dt)
+			ball.AssemblyLinearVelocity = Vector3.new(v.X * keep, v.Y, v.Z * keep)
+			ball.AssemblyAngularVelocity *= keep
+			local flatSpeed = Vector3.new(v.X, 0, v.Z).Magnitude
+			local rolledFor = os.clock() - (landedAt :: number)
+			local fellOff = ball.Position.Y < -20
+			if fellOff or rolledFor > Config.MaxRollTime or (rolledFor > 0.4 and flatSpeed < Config.StopSpeed) then
+				score()
+			end
 		end)
 	end
 
@@ -211,10 +250,11 @@ local function throw(player: Player, charge: any)
 			if hit:IsDescendantOf(character) or hit:IsDescendantOf(projectiles) or (model and model:FindFirstChildOfClass("Humanoid")) then
 				return
 			end
-			score()
+			startRolling()
 		end)
 	end)
-	task.delay(Config.FlightTimeout, function()
+	-- Safety net in case it never touches anything.
+	task.delay(Config.FlightTimeout + Config.MaxRollTime, function()
 		if ball.Parent then
 			score()
 		end

@@ -13,6 +13,13 @@ Config.LaunchAngle = 40 -- degrees above the horizon
 Config.CoinsPerStud = 0.25 -- base coins for each stud of distance
 Config.FlightTimeout = 12 -- seconds before a throw is scored wherever it is
 
+-- After landing, throws bounce and roll. Distance is counted where they stop.
+Config.Bounciness = 0.35 -- 0 = thud, 1 = super ball
+Config.RollFriction = 0.3 -- lower = rolls farther
+Config.RollDamping = 0.9 -- how fast rolling slows down (higher = stops sooner)
+Config.StopSpeed = 2 -- studs/second; slower than this counts as stopped
+Config.MaxRollTime = 8 -- seconds of rolling before it's scored anyway
+
 -- The power meter swings up and down while you hold. Let go near the top
 -- for a PERFECT throw: it flies a bit farther and pays a bonus.
 Config.MeterSpeed = 0.9 -- full up-and-down swings per second

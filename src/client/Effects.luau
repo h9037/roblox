@@ -50,7 +50,7 @@ end
 function Effects.follow(part: BasePart)
 	followTarget = part
 	followCF = nil
-	followUntil = os.clock() + Config.FlightTimeout
+	followUntil = os.clock() + Config.FlightTimeout + Config.MaxRollTime
 end
 
 function Effects.stopFollow(delaySeconds: number)
