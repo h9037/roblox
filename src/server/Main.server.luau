@@ -242,6 +242,8 @@ local function throw(player: Player, charge: any)
 	ball.Material = item.Material or Enum.Material.SmoothPlastic
 	ball.CanQuery = false
 	ball.CustomPhysicalProperties = PhysicalProperties.new(2, Config.RollFriction, Config.Bounciness, 10, 10)
+	ball.CollisionGroup = World.ProjectileGroup
+	ball.CFrame = CFrame.new(origin)
 	-- Make it look like the real object (extra weightless parts glued on).
 	ThrowableLooks.Dress(ball, item, true)
 
@@ -264,10 +266,8 @@ local function throw(player: Player, charge: any)
 		then ColorSequence.new(Config.Theme.Yellow, Config.Theme.Pink)
 		else ColorSequence.new(Config.Theme.White, item.Color)
 	trail.Parent = ball
-	ball.CollisionGroup = World.ProjectileGroup
 	ball:SetAttribute("OwnerId", player.UserId)
 	ball:SetAttribute("Perfect", perfect)
-	ball.CFrame = CFrame.new(origin)
 	ball.Parent = projectiles
 	player.ReplicationFocus = ball -- load the world around the ball, not just the player
 	ball:SetNetworkOwner(nil) -- the server simulates it, so clients can't fake a landing
@@ -373,13 +373,20 @@ local function throw(player: Player, charge: any)
 		if scored or not ball.Parent then
 			return
 		end
-		ball.Touched:Connect(function(hit)
+		local function onTouched(hit: BasePart)
 			local model = hit:FindFirstAncestorOfClass("Model")
 			if hit:IsDescendantOf(character) or hit:IsDescendantOf(projectiles) or (model and model:FindFirstChildOfClass("Humanoid")) then
 				return
 			end
 			startRolling()
-		end)
+		end
+		-- Any solid piece of the object hitting the ground counts as landing.
+		ball.Touched:Connect(onTouched)
+		for _, piece in ball:GetDescendants() do
+			if piece:IsA("BasePart") and piece.CanTouch then
+				piece.Touched:Connect(onTouched)
+			end
+		end
 	end)
 	-- Safety net in case it never touches anything.
 	-- (Always runs, so a lost throw can never block the next one.)

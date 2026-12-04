@@ -33,10 +33,17 @@ local function add(ctx: Ctx, shape: Enum.PartType, size: Vector3, color: Color3,
 	p.Color = color
 	p.Material = material or M.SmoothPlastic
 	p.Transparency = transparency or 0
-	p.CanCollide = false
-	p.CanTouch = false
+	-- Thrown: solid parts collide too, so no piece of the look can sink into
+	-- the ground. They weigh nothing, so the throw's balance is unchanged.
+	local solid = ctx.weld and (transparency or 0) < 0.5
+	p.CanCollide = solid
+	p.CanTouch = solid
 	p.CanQuery = false
 	p.Massless = true
+	if ctx.weld then
+		p.CustomPhysicalProperties = ctx.core.CustomPhysicalProperties
+		p.CollisionGroup = ctx.core.CollisionGroup
+	end
 	p.CastShadow = false
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
@@ -44,9 +51,12 @@ local function add(ctx: Ctx, shape: Enum.PartType, size: Vector3, color: Color3,
 	p.CFrame = ctx.core.CFrame * offset
 	if ctx.weld then
 		p.Anchored = false
-		local w = Instance.new("WeldConstraint")
+		-- A Weld with a fixed offset (not a WeldConstraint, which remembers
+		-- wherever the parts happen to be and could leave the look feet away).
+		local w = Instance.new("Weld")
 		w.Part0 = ctx.core
 		w.Part1 = p
+		w.C0 = offset
 		w.Parent = p
 	else
 		p.Anchored = true
