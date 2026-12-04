@@ -74,6 +74,15 @@ Enable Studio Access to API Services*. In newer Studio this is
    A green "+" appears next to the coin counter once any ID is filled in.
    Each pack gives coins worth a few strength upgrades at the player's current level, so it stays useful all game.
 
+## Music, sounds and codes
+
+- **Music:** in Studio open the Toolbox, choose *Audio*, then *Music*. Right-click a track you like
+  and copy its asset ID, then paste it into `Config.Music.Main` as `"rbxassetid://<id>"`.
+  The MUSIC button appears once a track is set.
+- **Sounds:** swap any of `Config.Sounds` for a Toolbox sound the same way.
+- **Codes:** edit `Config.Codes`. Set `Enabled = true` on `1KLIKES` when the game hits 1,000 likes.
+- **Before launch:** set `Config.StudioTestCoins = 0`.
+
 ## Building your own map
 
 Build anything you like in Studio and put it in a Model named `ThrowField` in Workspace.

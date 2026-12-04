@@ -25,6 +25,7 @@ export type Data = {
 	Receipts: { string }, -- recent Robux purchase ids, so one is never granted twice
 	RebirthTokens: number, -- spent on permanent upgrades
 	Upgrades: { [string]: number }, -- upgrade id -> level
+	RedeemedCodes: { [string]: boolean },
 }
 
 export type Pet = { Id: string, Uid: number }
@@ -63,6 +64,7 @@ local function defaultData(): Data
 		Receipts = {},
 		RebirthTokens = 0,
 		Upgrades = {},
+		RedeemedCodes = {},
 	}
 end
 

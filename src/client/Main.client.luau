@@ -34,6 +34,7 @@ local state = {
 	Owned = { Pebble = true } :: { [string]: boolean },
 	Equipped = "Pebble",
 	BestThrow = 0,
+	TotalThrows = 0,
 	DoubleCoins = false,
 	AutoThrow = false,
 	Rebirths = 0,
@@ -110,18 +111,59 @@ local bestText = make("TextLabel", {
 local menu = make("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 16, 0.5, 0),
-	Size = UDim2.fromOffset(if isTouch then 72 else 92, 0),
+	Size = UDim2.fromOffset(if isTouch then 136 else 92, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
 	Parent = gui,
-}, { make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
-local menuSize = UDim2.new(1, 0, 0, if isTouch then 72 else 92)
+}, {
+	-- Phones get a compact 2-column grid so the menu fits the screen.
+	if isTouch
+		then make("UIGridLayout", { CellSize = UDim2.fromOffset(64, 64), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder })
+		else make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local menuSize = UDim2.new(1, 0, 0, if isTouch then 64 else 92)
 local shopButton = Ui.button({ Text = "SHOP", Color = Theme.Blue, Size = menuSize, Parent = menu, LayoutOrder = 1 })
 local passButton = Ui.button({ Text = "2x\nCOINS", Color = Theme.Purple, Size = menuSize, Parent = menu, LayoutOrder = 2 })
 passButton.Visible = Config.GamePasses.DoubleCoins ~= 0
 local autoButton = Ui.button({ Text = "AUTO\nTHROW", Color = Theme.Orange, Size = menuSize, Parent = menu, LayoutOrder = 3 })
 local rebirthButton = Ui.button({ Text = "RE-\nBIRTH", Color = Theme.Pink, Size = menuSize, Parent = menu, LayoutOrder = 4 })
 local dailyButton = Ui.button({ Text = "DAILY\nGIFT", Color = Theme.Green, Size = menuSize, Parent = menu, LayoutOrder = 0 })
+local codesButton = Ui.button({ Text = "CODES", Color = Color3.fromRGB(60, 190, 200), Size = menuSize, Parent = menu, LayoutOrder = 5 })
+
+-- Music and sound effect switches (bottom left).
+local audioRow = make("Frame", {
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 16, 1, -16),
+	Size = UDim2.fromOffset(0, 40),
+	AutomaticSize = Enum.AutomaticSize.X,
+	BackgroundTransparency = 1,
+	Parent = gui,
+}, { make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8) }) })
+local musicButton = Ui.button({ Text = "MUSIC ON", Color = Theme.Blue, Size = UDim2.fromOffset(96, 40), Parent = audioRow, LayoutOrder = 1 })
+local sfxButton = Ui.button({ Text = "SFX ON", Color = Theme.Blue, Size = UDim2.fromOffset(84, 40), Parent = audioRow, LayoutOrder = 2 })
+local music = make("Sound", {
+	Name = "Music",
+	SoundId = Config.Music.Main,
+	Looped = true,
+	Volume = Config.Music.Volume,
+	Parent = game:GetService("SoundService"),
+})
+if Config.Music.Main ~= "" then
+	music:Play()
+else
+	musicButton.Visible = false -- no track chosen yet
+end
+musicButton.Activated:Connect(function()
+	music.Playing = not music.Playing
+	musicButton.Text = if music.Playing then "MUSIC ON" else "MUSIC OFF"
+	Ui.setButtonColor(musicButton, if music.Playing then Theme.Blue else Color3.fromRGB(130, 140, 150))
+end)
+sfxButton.Activated:Connect(function()
+	Effects.soundsOn = not Effects.soundsOn
+	Effects.sound("Click")
+	sfxButton.Text = if Effects.soundsOn then "SFX ON" else "SFX OFF"
+	Ui.setButtonColor(sfxButton, if Effects.soundsOn then Theme.Blue else Color3.fromRGB(130, 140, 150))
+end)
 autoButton.Visible = Config.GamePasses.AutoThrow ~= 0
 local autoOn = false
 
@@ -425,6 +467,16 @@ end
 
 -- Pop-up panels (rebirth, daily gift) --------------------------------------------------
 
+local allPanels: { Frame } = {}
+local function anyPanelOpen(): boolean
+	for _, p in allPanels do
+		if p.Visible then
+			return true
+		end
+	end
+	return false
+end
+
 local function panel(title: string, color: Color3, height: number): (Frame, Frame)
 	local frame = make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -435,6 +487,7 @@ local function panel(title: string, color: Color3, height: number): (Frame, Fram
 		ZIndex = 8,
 		Parent = gui,
 	}, { Ui.corner(22), Ui.stroke(5), Ui.gradient(color), make("UISizeConstraint", { MaxSize = Vector2.new(500, height) }) })
+	table.insert(allPanels, frame)
 	make("TextLabel", {
 		Position = UDim2.fromOffset(20, 10),
 		Size = UDim2.new(1, -90, 0, 50),
@@ -467,8 +520,13 @@ end
 
 local function openPanel(frame: GuiObject)
 	frame.Visible = true
-	Ui.scaleOf(frame).Scale = 0.6
-	Ui.tween(Ui.scaleOf(frame), 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	-- Shrink tall windows to fit small (phone) screens.
+	local screen = workspace.CurrentCamera.ViewportSize
+	local w = math.max(1, frame.Size.X.Offset)
+	local h = math.max(1, frame.Size.Y.Offset)
+	local fit = math.min(1, (screen.Y - 30) / h, (screen.X - 20) / w)
+	Ui.scaleOf(frame).Scale = 0.6 * fit
+	Ui.tween(Ui.scaleOf(frame), 0.35, { Scale = fit }, Enum.EasingStyle.Back)
 end
 
 local function bodyText(parent: Instance, y: number, h: number, text: string): TextLabel
@@ -614,6 +672,52 @@ plusButton.Visible = hasPacks
 plusButton.Activated:Connect(function()
 	Effects.sound("Click")
 	openPanel(packPanel)
+end)
+
+-- Codes panel: type a code, press REDEEM.
+local codesPanel, codesBody = panel("CODES", Color3.fromRGB(40, 160, 180), 300)
+local codeBox = make("TextBox", {
+	Size = UDim2.new(1, 0, 0, 64),
+	BackgroundColor3 = Theme.White,
+	Font = Ui.Font,
+	TextScaled = true,
+	TextColor3 = Theme.Ink,
+	PlaceholderText = "Type a code...",
+	PlaceholderColor3 = Color3.fromRGB(150, 150, 170),
+	Text = "",
+	ClearTextOnFocus = false,
+	ZIndex = 10,
+	Parent = codesBody,
+}, { Ui.corner(14), Ui.stroke(3), Ui.padding(10) })
+local codeResult = bodyText(codesBody, 72, 34, "Follow the game for new codes!")
+local redeemButton = Ui.button({ Text = "REDEEM", Color = Theme.Green, Size = UDim2.new(1, 0, 0, 64), Parent = codesBody })
+redeemButton.Position = UDim2.new(0, 0, 1, -64)
+redeemButton.ZIndex = 10
+redeemButton.Activated:Connect(function()
+	if codeBox.Text == "" then
+		Effects.sound("Error")
+		Ui.shake(redeemButton)
+		return
+	end
+	Effects.sound("Click")
+	requestRemote:FireServer("RedeemCode", codeBox.Text)
+end)
+codesButton.Activated:Connect(function()
+	Effects.sound("Click")
+	openPanel(codesPanel)
+end)
+local codeRemote = remotes:WaitForChild("CodeResult") :: RemoteEvent
+codeRemote.OnClientEvent:Connect(function(ok: boolean, message: string)
+	codeResult.Text = message
+	codeResult.TextColor3 = if ok then Theme.Yellow else Color3.fromRGB(255, 140, 140)
+	Ui.pop(codeResult, 0.2)
+	if ok then
+		codeBox.Text = ""
+		Effects.sound("Buy", 1.3)
+		Effects.coinRain(gui, coinPill, 12)
+	else
+		Effects.sound("Error")
+	end
 end)
 
 local function formatWait(seconds: number): string
@@ -810,7 +914,7 @@ stateRemote.OnClientEvent:Connect(function(newState)
 	end
 	if not firstState then
 		if state.Rebirths > oldRebirths then
-			Effects.sound("Perfect", 1.4)
+			Effects.sound("Rebirth", 1.4)
 			Effects.shake(1.5)
 			task.defer(function()
 				showBanner("REBIRTH " .. state.Rebirths .. "!  +" .. (state.RebirthTokens - oldTokens) .. " TOKENS", Theme.Pink)
@@ -1017,6 +1121,7 @@ thrownRemote.OnClientEvent:Connect(function(result)
 		Ui.pop(coinPill, 0.15)
 	end)
 	if result.NewBest then
+		Effects.sound("NewBest", 1.5)
 		task.delay(0.3, function()
 			showBanner("NEW BEST! " .. math.floor(result.Distance) .. " studs", Theme.Pink)
 		end)
@@ -1060,7 +1165,7 @@ local function startCharge()
 		end
 		return
 	end
-	if charging or shop.Visible or PetUi.isBlocking() or os.clock() - lastSent < Config.ThrowCooldown then
+	if charging or shop.Visible or PetUi.isBlocking() or anyPanelOpen() or os.clock() - lastSent < Config.ThrowCooldown then
 		return
 	end
 	charging = true
@@ -1126,6 +1231,78 @@ task.spawn(function()
 				release()
 			end
 		end
+	end
+end)
+
+-- First-time tips -------------------------------------------------------------------
+-- A bouncing arrow points new players at the next thing to do. Each tip shows
+-- only while it's useful and they all stop after the first rebirth.
+
+local tipArrow = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Size = UDim2.fromOffset(46, 60),
+	BackgroundTransparency = 1,
+	Visible = false,
+	ZIndex = 15,
+	Parent = gui,
+})
+make("Frame", { -- stem
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.fromScale(0.5, 0),
+	Size = UDim2.fromOffset(18, 34),
+	BackgroundColor3 = Theme.Yellow,
+	ZIndex = 15,
+	Parent = tipArrow,
+}, { Ui.stroke(3) })
+make("Frame", { -- head
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0, 36),
+	Size = UDim2.fromOffset(32, 32),
+	Rotation = 45,
+	BackgroundColor3 = Theme.Yellow,
+	ZIndex = 15,
+	Parent = tipArrow,
+}, { Ui.stroke(3) })
+local tipText = make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Size = UDim2.fromOffset(300, 34),
+	BackgroundTransparency = 1,
+	Font = Ui.Font,
+	TextScaled = true,
+	TextColor3 = Theme.Yellow,
+	Text = "",
+	Visible = false,
+	ZIndex = 15,
+	Parent = gui,
+}, { Ui.textStroke(3) })
+
+local function currentTip(): (GuiObject?, string)
+	if state.Rebirths > 0 or busy or charging or anyPanelOpen() or shop.Visible or PetUi.isBlocking() then
+		return nil, ""
+	end
+	local ownsOnlyPebble = next(state.Owned) == "Pebble" and next(state.Owned, "Pebble") == nil
+	if state.TotalThrows >= 1 and state.StrengthLevel == 1 and state.Coins >= Config.StrengthCost(1) then
+		return upgradeButton, "Buy STRENGTH to throw farther!"
+	elseif state.StrengthLevel >= 2 and ownsOnlyPebble and state.Coins >= Config.Throwables[2].Price then
+		return shopButton, "New throwable = more coins!"
+	elseif #state.Pets == 0 and state.Coins >= Pets.Eggs[1].Price then
+		return eggsButton, "Hatch a pet to boost coins!"
+	end
+	return nil, ""
+end
+
+RunService.RenderStepped:Connect(function()
+	local target, text = currentTip()
+	tipArrow.Visible = target ~= nil
+	tipText.Visible = target ~= nil
+	if target then
+		local pos = target.AbsolutePosition
+		local size = target.AbsoluteSize
+		local bob = math.abs(math.sin(os.clock() * 5)) * 10
+		local x = math.clamp(pos.X + size.X / 2, 160, gui.AbsoluteSize.X - 160)
+		tipArrow.Position = UDim2.fromOffset(pos.X + size.X / 2, pos.Y - 4 - bob)
+		tipText.Position = UDim2.fromOffset(x, pos.Y - 66 - bob)
+		tipText.Text = text
 	end
 end)
 

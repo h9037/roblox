@@ -271,7 +271,7 @@ local function playHatch(result: { Egg: string, Pet: string, Uid: number, Equipp
 	eggModel:Destroy()
 	vf:Destroy()
 	local big = def.Rarity == "Legendary" or def.Rarity == "Epic"
-	Effects.sound("Perfect", if big then 1.6 else 1.2)
+	Effects.sound("Hatch", if big then 1.6 else 1.2)
 	Effects.shake(if big then 2 else 1)
 	local petVf = petViewport(holder, def, 22, true)
 	petVf.Size = UDim2.fromScale(1, 1)

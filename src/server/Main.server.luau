@@ -27,6 +27,7 @@ EggStands.Build()
 -- Landed:  server -> client, the throw first hit the ground (position)
 -- Thrown:  server -> client, the throw stopped rolling: result (distance, coins)
 -- Hatched: server -> client, an egg was opened: { Egg, Pet, Uid, Equipped }
+-- CodeResult: server -> client, (ok: boolean, message: string)
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
@@ -48,6 +49,9 @@ launchedRemote.Parent = remotes
 local hatchedRemote = Instance.new("RemoteEvent")
 hatchedRemote.Name = "Hatched"
 hatchedRemote.Parent = remotes
+local codeRemote = Instance.new("RemoteEvent")
+codeRemote.Name = "CodeResult"
+codeRemote.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 -- Thrown objects live in a "persistent" model so they keep showing on
@@ -170,6 +174,7 @@ local function pushState(player: Player)
 		Owned = data.Owned,
 		Equipped = data.Equipped,
 		BestThrow = data.BestThrow,
+		TotalThrows = data.TotalThrows,
 		DoubleCoins = ownsPass(player, "DoubleCoins"),
 		AutoThrow = ownsPass(player, "AutoThrow"),
 		Rebirths = data.Rebirths,
@@ -434,6 +439,50 @@ local function buyUpgrade(player: Player, id: any)
 	pushState(player)
 end
 
+local lastCode: { [Player]: number } = {}
+
+local function redeemCode(player: Player, text: any)
+	local data = PlayerData.Get(player)
+	if not data or type(text) ~= "string" or #text > 40 then
+		return
+	end
+	if os.clock() - (lastCode[player] or 0) < 1 then
+		return
+	end
+	lastCode[player] = os.clock()
+	local name = string.upper((text:gsub("%s", "")))
+	local code = Config.Codes[name]
+	if not code or code.Enabled == false then
+		codeRemote:FireClient(player, false, "That code doesn't exist")
+		return
+	end
+	if code.Expires then
+		local y, m, d = string.match(code.Expires, "(%d+)-(%d+)-(%d+)")
+		if y and os.time() > os.time({ year = tonumber(y) :: number, month = tonumber(m) :: number, day = tonumber(d) :: number, hour = 23, min = 59 }) then
+			codeRemote:FireClient(player, false, "That code has expired")
+			return
+		end
+	end
+	if data.RedeemedCodes[name] then
+		codeRemote:FireClient(player, false, "You already used that code")
+		return
+	end
+	data.RedeemedCodes[name] = true
+	local parts = {}
+	if code.Coins then
+		local coins = Config.CoinPackAmount({ Strength = code.Coins }, data.StrengthLevel)
+		data.Coins += coins
+		table.insert(parts, "$" .. Config.Short(coins))
+	end
+	if code.Tokens then
+		data.RebirthTokens += code.Tokens
+		table.insert(parts, code.Tokens .. " tokens")
+	end
+	PlayerData.Save(player)
+	codeRemote:FireClient(player, true, "Redeemed! +" .. table.concat(parts, " and +"))
+	pushState(player)
+end
+
 local function claimDaily(player: Player)
 	local data = PlayerData.Get(player)
 	if not data then
@@ -549,6 +598,8 @@ requestRemote.OnServerEvent:Connect(function(player: Player, action: any, arg: a
 		buyOrEquip(player, arg)
 	elseif action == "Rebirth" then
 		rebirth(player)
+	elseif action == "RedeemCode" then
+		redeemCode(player, arg)
 	elseif action == "BuyUpgrade" then
 		buyUpgrade(player, arg)
 	elseif action == "ClaimDaily" then
@@ -654,6 +705,7 @@ Players.PlayerRemoving:Connect(function(player)
 	lastThrow[player] = nil
 	activeThrow[player] = nil
 	lastHatch[player] = nil
+	lastCode[player] = nil
 	passCache[player] = nil
 end)
 

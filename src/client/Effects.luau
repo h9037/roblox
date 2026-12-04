@@ -18,9 +18,11 @@ local Effects = {}
 
 local soundCache: { [string]: Sound } = {}
 
+Effects.soundsOn = true -- the SFX button in the corner switches this
+
 function Effects.sound(name: string, pitch: number?, volume: number?)
 	local id = (Config.Sounds :: any)[name] :: string?
-	if not id then
+	if not id or id == "" or not Effects.soundsOn then
 		return
 	end
 	local key = name .. tostring(pitch)

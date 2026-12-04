@@ -69,6 +69,16 @@ Config.Sounds = {
 	Buy = "rbxasset://sounds/electronicpingshort.wav",
 	Click = "rbxasset://sounds/button.wav",
 	Error = "rbxasset://sounds/uuhhh.mp3",
+	Hatch = "rbxasset://sounds/electronicpingshort.wav", -- egg cracks open
+	Rebirth = "rbxasset://sounds/electronicpingshort.wav",
+	NewBest = "rbxasset://sounds/electronicpingshort.wav",
+}
+
+-- Background music. Paste a sound ID like "rbxassetid://1234567890" (from
+-- the Toolbox in Studio: Audio, then Music). Empty = no music.
+Config.Music = {
+	Main = "",
+	Volume = 0.3,
 }
 
 -- Strength upgrades --------------------------------------------------------
@@ -185,6 +195,29 @@ Config.CoinPacks = {
 function Config.CoinPackAmount(pack: { Strength: number }, strengthLevel: number): number
 	return math.floor(math.max(1000, Config.StrengthCost(strengthLevel)) * pack.Strength)
 end
+
+-- 1234567 -> "1.2M" (for text on the server; the client UI uses Ui.short).
+function Config.Short(n: number): string
+	n = math.floor(n)
+	for _, u in { { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } } do
+		if n >= u[1] then
+			return (("%.1f%s"):format(n / u[1], u[2]):gsub("%.0(%a)", "%1"))
+		end
+	end
+	return tostring(n)
+end
+
+-- Codes ---------------------------------------------------------------------
+-- Players type these into the CODES box. Each works once per player.
+-- Coins = how many strength upgrades' worth of coins it gives (so it's
+-- useful at any level). Tokens = Rebirth Tokens. Expires = "YYYY-MM-DD"
+-- (optional). Set Enabled = false to keep a code ready for later.
+export type Code = { Coins: number?, Tokens: number?, Expires: string?, Enabled: boolean? }
+Config.Codes = {
+	RELEASE = { Coins = 5 },
+	TOSS = { Coins = 3 },
+	["1KLIKES"] = { Coins = 10, Tokens = 2, Enabled = false }, -- turn on at 1,000 likes
+} :: { [string]: Code }
 
 -- Rebirth -----------------------------------------------------------------
 -- Reset coins, strength and throwables for a permanent boost. Each rebirth
