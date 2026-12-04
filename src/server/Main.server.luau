@@ -127,7 +127,11 @@ end
 
 local function coinMultiplier(player: Player): number
 	local data = PlayerData.Get(player)
-	local m = if data then Config.RebirthCoinMultiplier(data.Rebirths) * (1 + petBoost(data)) else 1
+	local m = if data
+		then Config.RebirthCoinMultiplier(data.Rebirths)
+			* (1 + petBoost(data))
+			* (1 + Config.UpgradeValue("Coins", data.Upgrades.Coins))
+		else 1
 	if ownsPass(player, "DoubleCoins") then
 		m *= Config.DoubleCoinsMultiplier
 	end
@@ -179,6 +183,8 @@ local function pushState(player: Player)
 		PetSlots = petSlots(player),
 		PetBoost = petBoost(data),
 		ExtraPetSlots = ownsPass(player, "ExtraPetSlots"),
+		RebirthTokens = data.RebirthTokens,
+		Upgrades = data.Upgrades,
 	})
 end
 
@@ -258,6 +264,7 @@ local function throw(player: Player, charge: any)
 	ball.AssemblyLinearVelocity = direction
 		* Config.LaunchSpeed(data.StrengthLevel)
 		* Config.RebirthPowerMultiplier(data.Rebirths)
+		* (1 + Config.UpgradeValue("Power", data.Upgrades.Power))
 		* power
 
 	data.TotalThrows += 1
@@ -399,12 +406,31 @@ local function rebirth(player: Player)
 	if data.StrengthLevel < Config.RebirthLevel(data.Rebirths) then
 		return
 	end
+	-- Tokens first (they depend on how far past the requirement you went).
+	data.RebirthTokens += Config.RebirthTokens(data.Rebirths, data.StrengthLevel)
 	data.Rebirths += 1
 	data.Coins = 0
-	data.StrengthLevel = 1
+	local headStart = Config.UpgradeValue("HeadStart", data.Upgrades.HeadStart)
+	data.StrengthLevel = math.clamp(1 + headStart, 1, Config.RebirthLevel(data.Rebirths) - 1)
 	data.Owned = { Pebble = true }
 	data.Equipped = "Pebble"
 	PlayerData.Save(player)
+	pushState(player)
+end
+
+local function buyUpgrade(player: Player, id: any)
+	local data = PlayerData.Get(player)
+	local upgrade = if type(id) == "string" then Config.GetUpgrade(id) else nil
+	if not data or not upgrade then
+		return
+	end
+	local level = data.Upgrades[upgrade.Id] or 0
+	local cost = Config.UpgradeCost(upgrade, level)
+	if level >= upgrade.Max or data.RebirthTokens < cost then
+		return
+	end
+	data.RebirthTokens -= cost
+	data.Upgrades[upgrade.Id] = level + 1
 	pushState(player)
 end
 
@@ -444,7 +470,7 @@ local function hatch(player: Player, eggId: any)
 	end
 	lastHatch[player] = now
 	data.Coins -= egg.Price
-	local petId = Pets.Roll(egg, rng)
+	local petId = Pets.Roll(egg, rng, Config.UpgradeValue("PetLuck", data.Upgrades.PetLuck))
 	data.PetCounter += 1
 	local pet = { Id = petId, Uid = data.PetCounter }
 	table.insert(data.Pets, pet)
@@ -523,6 +549,8 @@ requestRemote.OnServerEvent:Connect(function(player: Player, action: any, arg: a
 		buyOrEquip(player, arg)
 	elseif action == "Rebirth" then
 		rebirth(player)
+	elseif action == "BuyUpgrade" then
+		buyUpgrade(player, arg)
 	elseif action == "ClaimDaily" then
 		claimDaily(player)
 	elseif action == "Hatch" then

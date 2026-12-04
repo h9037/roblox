@@ -47,6 +47,8 @@ local state = {
 	PetSlots = Pets.BaseSlots,
 	PetBoost = 0,
 	ExtraPetSlots = false,
+	RebirthTokens = 0,
+	Upgrades = {} :: { [string]: number },
 }
 
 local showBanner: (string, Color3) -> () -- defined further down
@@ -485,9 +487,76 @@ local function bodyText(parent: Instance, y: number, h: number, text: string): T
 end
 
 -- Rebirth panel
-local rebirthPanel, rebirthBody = panel("REBIRTH", Color3.fromRGB(200, 60, 140), 380)
-local rebirthInfo = bodyText(rebirthBody, 0, 130, "")
-local rebirthNeed = bodyText(rebirthBody, 140, 40, "")
+local rebirthPanel, rebirthBody = panel("REBIRTH", Color3.fromRGB(200, 60, 140), 480)
+local rebirthInfo = bodyText(rebirthBody, 0, 120, "")
+local rebirthNeed = bodyText(rebirthBody, 126, 36, "")
+local rebirthTokens = bodyText(rebirthBody, 166, 52, "")
+rebirthTokens.TextColor3 = Theme.Yellow
+local upgradesOpen = Ui.button({ Text = "UPGRADES", Color = Theme.Purple, Size = UDim2.new(1, 0, 0, 60), Parent = rebirthBody })
+upgradesOpen.Position = UDim2.new(0, 0, 1, -140)
+upgradesOpen.ZIndex = 10
+
+-- Upgrade shop: permanent boosts bought with Rebirth Tokens.
+local upgradesPanel, upgradesBody = panel("UPGRADES", Color3.fromRGB(120, 70, 210), 130 + 88 * #Config.Upgrades)
+local tokenText = bodyText(upgradesBody, 0, 30, "")
+tokenText.TextColor3 = Theme.Yellow
+type UpgradeRow = { Level: TextLabel, Buy: TextButton }
+local upgradeRows: { [string]: UpgradeRow } = {}
+for i, u in Config.Upgrades do
+	local row = make("Frame", {
+		Position = UDim2.fromOffset(0, 40 + (i - 1) * 88),
+		Size = UDim2.new(1, 0, 0, 78),
+		BackgroundColor3 = Theme.White,
+		ZIndex = 10,
+		Parent = upgradesBody,
+	}, { Ui.corner(14), Ui.stroke(3), Ui.gradient(Color3.fromRGB(90, 60, 170)) })
+	local levelText = make("TextLabel", {
+		Position = UDim2.fromOffset(12, 6),
+		Size = UDim2.new(0.62, -12, 0, 34),
+		BackgroundTransparency = 1,
+		Font = Ui.Font,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.White,
+		Text = u.Name,
+		ZIndex = 11,
+		Parent = row,
+	}, { Ui.textStroke(2) })
+	make("TextLabel", {
+		Position = UDim2.fromOffset(12, 42),
+		Size = UDim2.new(0.62, -12, 0, 26),
+		BackgroundTransparency = 1,
+		Font = Ui.Font,
+		TextScaled = true,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Color3.fromRGB(220, 210, 255),
+		Text = u.Desc,
+		ZIndex = 11,
+		Parent = row,
+	}, { Ui.textStroke(1.5) })
+	local buy = Ui.button({ Text = "", Color = Theme.Green, Size = UDim2.new(0.36, -8, 0, 58), Parent = row })
+	buy.AnchorPoint = Vector2.new(1, 0.5)
+	buy.Position = UDim2.new(1, -10, 0.5, 0)
+	buy.ZIndex = 11
+	buy.Activated:Connect(function()
+		local level = state.Upgrades[u.Id] or 0
+		if level < u.Max and state.RebirthTokens >= Config.UpgradeCost(u, level) then
+			Effects.sound("Buy", 1.3)
+			Ui.pop(row, 0.08)
+			requestRemote:FireServer("BuyUpgrade", u.Id)
+		else
+			Effects.sound("Error")
+			Ui.shake(buy)
+		end
+	end)
+	upgradeRows[u.Id] = { Level = levelText, Buy = buy }
+end
+upgradesOpen.Activated:Connect(function()
+	Effects.sound("Click")
+	rebirthPanel.Visible = false
+	openPanel(upgradesPanel)
+end)
 local rebirthConfirm = Ui.button({ Text = "REBIRTH!", Color = Theme.Yellow, Size = UDim2.new(1, 0, 0, 70), Parent = rebirthBody })
 rebirthConfirm.Position = UDim2.new(0, 0, 1, -70)
 rebirthConfirm.ZIndex = 10
@@ -560,9 +629,29 @@ refreshPanels = function()
 	local need = Config.RebirthLevel(state.Rebirths)
 	local nextMult = Config.RebirthCoinMultiplier(state.Rebirths + 1)
 	local nextPower = math.floor((Config.RebirthPowerMultiplier(state.Rebirths + 1) - 1) * 100 + 0.5)
-	rebirthInfo.Text = ("Start over with 0 coins, Strength 1 and only the Pebble (your pets stay!).\nIn return: x%s coins and +%d%% throw power forever!"):format(tostring(nextMult), nextPower)
+	rebirthInfo.Text = ("Start over with 0 coins, low strength and only the Pebble (pets and upgrades stay!).\nIn return: x%s coins and +%d%% throw power forever!"):format(tostring(nextMult), nextPower)
 	local ready = state.StrengthLevel >= need
 	rebirthNeed.Text = if ready then "You're ready!" else ("Needs Strength %d (you have %d)"):format(need, state.StrengthLevel)
+	local tokens = Config.RebirthTokens(state.Rebirths, math.max(state.StrengthLevel, need))
+	rebirthTokens.Text = if ready
+		then ("Rebirth now for %d tokens.\nWait longer for more: +1 every %d levels!"):format(tokens, Config.Rebirth.LevelsPerToken)
+		else ("Pays at least %d tokens, more the longer you wait."):format(tokens)
+	upgradesOpen.Text = ("UPGRADES  (%d tokens)"):format(state.RebirthTokens)
+
+	tokenText.Text = ("You have %d Rebirth Tokens"):format(state.RebirthTokens)
+	for _, u in Config.Upgrades do
+		local r = upgradeRows[u.Id]
+		local level = state.Upgrades[u.Id] or 0
+		r.Level.Text = ("%s  %d/%d"):format(u.Name, level, u.Max)
+		if level >= u.Max then
+			r.Buy.Text = "MAX"
+			Ui.setButtonColor(r.Buy, Theme.Blue)
+		else
+			local cost = Config.UpgradeCost(u, level)
+			r.Buy.Text = ("%d token%s"):format(cost, if cost == 1 then "" else "s")
+			Ui.setButtonColor(r.Buy, if state.RebirthTokens >= cost then Theme.Green else Color3.fromRGB(130, 140, 150))
+		end
+	end
 	Ui.setButtonColor(rebirthConfirm, if ready then Theme.Yellow else Color3.fromRGB(130, 140, 150))
 
 	for d, tile in dayTiles do
@@ -636,7 +725,14 @@ local function refresh()
 	shopBadge.Visible = canBuyThrowable
 
 	local needLevel = Config.RebirthLevel(state.Rebirths)
-	rebirthBadge.Visible = state.StrengthLevel >= needLevel
+	local canUpgrade = false
+	for _, u in Config.Upgrades do
+		local level = state.Upgrades[u.Id] or 0
+		if level < u.Max and state.RebirthTokens >= Config.UpgradeCost(u, level) then
+			canUpgrade = true
+		end
+	end
+	rebirthBadge.Visible = state.StrengthLevel >= needLevel or canUpgrade
 	dailyBadge.Visible = state.DailyReady
 	rebirthText.Text = if state.Rebirths > 0
 		then ("Rebirth %d: x%s coins"):format(state.Rebirths, tostring(Config.RebirthCoinMultiplier(state.Rebirths)))
@@ -708,6 +804,7 @@ stateRemote.OnClientEvent:Connect(function(newState)
 	local oldRebirths, oldDailyReady = state.Rebirths, state.DailyReady
 	local oldOwned = table.clone(state.Owned)
 	local oldBest = state.BestThrow
+	local oldTokens = state.RebirthTokens
 	for k, v in newState do
 		(state :: any)[k] = v
 	end
@@ -716,7 +813,7 @@ stateRemote.OnClientEvent:Connect(function(newState)
 			Effects.sound("Perfect", 1.4)
 			Effects.shake(1.5)
 			task.defer(function()
-				showBanner("REBIRTH " .. state.Rebirths .. "!", Theme.Pink)
+				showBanner("REBIRTH " .. state.Rebirths .. "!  +" .. (state.RebirthTokens - oldTokens) .. " TOKENS", Theme.Pink)
 			end)
 			firstState = false
 			oldLevel = state.StrengthLevel -- don't play the upgrade effect for the reset

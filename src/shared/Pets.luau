@@ -100,14 +100,20 @@ function Pets.GetEgg(id: string): EggDef?
 end
 
 -- Pick a random pet from an egg using its odds.
-function Pets.Roll(egg: EggDef, rng: Random): string
+-- luck: 0.3 = rare/epic/legendary pets are 30% more likely.
+function Pets.Roll(egg: EggDef, rng: Random, luck: number?): string
+	local function weight(o: { Pet: string, Chance: number }): number
+		local def = Pets.Get(o.Pet)
+		local rare = def ~= nil and def.Rarity ~= "Common"
+		return if rare then o.Chance * (1 + (luck or 0)) else o.Chance
+	end
 	local total = 0
 	for _, o in egg.Odds do
-		total += o.Chance
+		total += weight(o)
 	end
 	local r = rng:NextNumber() * total
 	for _, o in egg.Odds do
-		r -= o.Chance
+		r -= weight(o)
 		if r <= 0 then
 			return o.Pet
 		end

@@ -188,16 +188,54 @@ end
 
 -- Rebirth -----------------------------------------------------------------
 -- Reset coins, strength and throwables for a permanent boost. Each rebirth
--- needs a higher strength level than the last.
+-- needs a higher strength level than the last (up to the max level).
+-- Every rebirth also pays Rebirth Tokens: the longer you hold out past the
+-- required level, the more you get. Tokens buy permanent upgrades below.
 Config.Rebirth = {
-	BaseLevel = 40, -- strength needed for the first rebirth
-	LevelPerRebirth = 10, -- extra strength needed for each rebirth after that
+	BaseLevel = 90, -- strength needed for the first rebirth
+	LevelPerRebirth = 12, -- extra strength needed for each rebirth after that (90, 102, 114, ...)
+	BaseTokens = 3, -- tokens for rebirthing right at the required level
+	LevelsPerToken = 3, -- +1 token for every 3 strength levels past the requirement
 	CoinBonus = 0.5, -- +50% coins per rebirth (1 rebirth = x1.5, 2 = x2, ...)
 	PowerBonus = 0.05, -- +5% throw power per rebirth, to reach farther zones
 }
 
 function Config.RebirthLevel(rebirths: number): number
 	return math.min(Config.Rebirth.BaseLevel + Config.Rebirth.LevelPerRebirth * rebirths, Config.Strength.MaxLevel)
+end
+
+function Config.RebirthTokens(rebirths: number, strengthLevel: number): number
+	local extra = math.max(0, strengthLevel - Config.RebirthLevel(rebirths))
+	return Config.Rebirth.BaseTokens + math.floor(extra / Config.Rebirth.LevelsPerToken)
+end
+
+-- Permanent upgrades bought with Rebirth Tokens (they never reset).
+-- Cost of the next level = BaseCost + CostStep * current level.
+export type Upgrade = { Id: string, Name: string, Desc: string, Max: number, BaseCost: number, CostStep: number, PerLevel: number }
+Config.Upgrades = {
+	{ Id = "Coins", Name = "Coin Boost", Desc = "+10% coins per level", Max = 25, BaseCost = 2, CostStep = 1, PerLevel = 0.1 },
+	{ Id = "Power", Name = "Throw Power", Desc = "+3% throw power per level", Max = 15, BaseCost = 3, CostStep = 2, PerLevel = 0.03 },
+	{ Id = "HeadStart", Name = "Head Start", Desc = "Start each rebirth 5 strength levels higher", Max = 10, BaseCost = 2, CostStep = 2, PerLevel = 5 },
+	{ Id = "PetLuck", Name = "Pet Luck", Desc = "+15% chance of rare pets per level", Max = 10, BaseCost = 3, CostStep = 2, PerLevel = 0.15 },
+} :: { Upgrade }
+
+function Config.GetUpgrade(id: string): Upgrade?
+	for _, u in Config.Upgrades do
+		if u.Id == id then
+			return u
+		end
+	end
+	return nil
+end
+
+function Config.UpgradeCost(u: Upgrade, level: number): number
+	return u.BaseCost + u.CostStep * level
+end
+
+-- Effect of an upgrade at a level, e.g. Coin Boost 3 -> 0.3 (+30%).
+function Config.UpgradeValue(id: string, level: number?): number
+	local u = Config.GetUpgrade(id)
+	return if u then u.PerLevel * (level or 0) else 0
 end
 
 function Config.RebirthCoinMultiplier(rebirths: number): number

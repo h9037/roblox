@@ -23,6 +23,8 @@ export type Data = {
 	EquippedPets: { number }, -- Uids of the pets following you
 	PetCounter: number, -- gives each new pet a unique Uid
 	Receipts: { string }, -- recent Robux purchase ids, so one is never granted twice
+	RebirthTokens: number, -- spent on permanent upgrades
+	Upgrades: { [string]: number }, -- upgrade id -> level
 }
 
 export type Pet = { Id: string, Uid: number }
@@ -59,6 +61,8 @@ local function defaultData(): Data
 		EquippedPets = {},
 		PetCounter = 0,
 		Receipts = {},
+		RebirthTokens = 0,
+		Upgrades = {},
 	}
 end
 
