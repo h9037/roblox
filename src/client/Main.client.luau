@@ -112,7 +112,7 @@ local bestText = make("TextLabel", {
 local menuCell = if isTouch then 64 else 84
 local menu = make("Frame", {
 	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 16, 1, -70), -- just above the MUSIC / SFX buttons
+	Position = UDim2.new(0, 16, 1, -16),
 	Size = UDim2.fromOffset(menuCell * 2 + 8, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
@@ -129,10 +129,10 @@ local rebirthButton = Ui.button({ Text = "RE-\nBIRTH", Color = Theme.Pink, Size 
 local dailyButton = Ui.button({ Text = "DAILY\nGIFT", Color = Theme.Green, Size = menuSize, Parent = menu, LayoutOrder = 0 })
 local codesButton = Ui.button({ Text = "CODES", Color = Color3.fromRGB(60, 190, 200), Size = menuSize, Parent = menu, LayoutOrder = 5 })
 
--- Music and sound effect switches (bottom left).
+-- Music and sound effect switches (top right corner).
 local audioRow = make("Frame", {
-	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 16, 1, -16),
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -16, 0, 12),
 	Size = UDim2.fromOffset(0, 40),
 	AutomaticSize = Enum.AutomaticSize.X,
 	BackgroundTransparency = 1,
@@ -167,10 +167,10 @@ autoButton.Visible = Config.GamePasses.AutoThrow ~= 0
 local autoOn = false
 
 -- Right menu: eggs and pets in the lower right, mirroring the left menu.
--- (On phones it sits above the big THROW button.) SFX goes under it.
+-- (On phones it sits above the big THROW button.)
 local petMenu = make("Frame", {
 	AnchorPoint = Vector2.new(1, 1),
-	Position = if isTouch then UDim2.new(1, -16, 1, -240) else UDim2.new(1, -16, 1, -70),
+	Position = if isTouch then UDim2.new(1, -16, 1, -240) else UDim2.new(1, -16, 1, -16),
 	Size = UDim2.fromOffset(menuCell * 2 + 8, menuCell),
 	BackgroundTransparency = 1,
 	Parent = gui,
@@ -178,9 +178,6 @@ local petMenu = make("Frame", {
 	make("UIGridLayout", { CellSize = UDim2.fromOffset(menuCell, menuCell), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local petMenuSize = menuSize
-sfxButton.Parent = gui
-sfxButton.AnchorPoint = Vector2.new(1, 1)
-sfxButton.Position = UDim2.new(1, -16, 1, -16)
 local eggsButton = Ui.button({ Text = "EGGS", Color = Theme.Orange, Size = petMenuSize, Parent = petMenu, LayoutOrder = 1 })
 local petsButton = Ui.button({ Text = "PETS", Color = Theme.Purple, Size = petMenuSize, Parent = petMenu, LayoutOrder = 2 })
 
