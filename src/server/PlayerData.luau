@@ -120,7 +120,7 @@ end
 
 function PlayerData.Load(player: Player): Data
 	local saved = nil
-	local fresh = RunService:IsStudio() and Config.StudioFreshStart
+	local fresh = RunService:IsStudio() and (Config.StudioFreshStart or Config.StudioMaxOut)
 	if store and not fresh then
 		for attempt = 1, 3 do
 			local success, value = pcall(function()

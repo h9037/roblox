@@ -335,7 +335,11 @@ Config.StudioTestCoins = 0 -- keep at 0 for launch (2e12 = enough to max out and
 -- Studio only: true = every Studio test starts as a brand new player (your
 -- saved Studio progress is wiped) and game passes you own are ignored, so
 -- you play with no help. Set back to false to keep progress between tests.
-Config.StudioFreshStart = true
+Config.StudioFreshStart = false
+-- Studio only: true = every Studio test starts fully maxed out (max strength,
+-- max rebirths, every throwable, all upgrades, the best pets, every pass).
+-- Overrides StudioFreshStart. Set to false when you're done.
+Config.StudioMaxOut = true
 
 -- Saving -------------------------------------------------------------------
 

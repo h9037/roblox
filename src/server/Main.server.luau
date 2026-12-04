@@ -76,6 +76,9 @@ local function ownsPass(player: Player, passName: string): boolean
 	if cached and cached[passName] ~= nil then
 		return cached[passName]
 	end
+	if RunService:IsStudio() and Config.StudioMaxOut then
+		return true -- testing maxed out: every pass
+	end
 	if RunService:IsStudio() and Config.StudioFreshStart then
 		return false -- testing as a new player: only passes bought this session count
 	end
@@ -780,6 +783,43 @@ local function onPlayerAdded(player: Player)
 	local data = PlayerData.Load(player)
 	if RunService:IsStudio() and Config.StudioTestCoins > 0 and data.Coins < Config.StudioTestCoins then
 		data.Coins = Config.StudioTestCoins
+	end
+	if RunService:IsStudio() and Config.StudioMaxOut then
+		-- Everything at its best, to see the end game. Studio only.
+		data.Coins = 1e18
+		data.StrengthLevel = Config.Strength.MaxLevel
+		data.Rebirths = math.floor((Config.Strength.MaxLevel - Config.Rebirth.BaseLevel) / Config.Rebirth.LevelPerRebirth) + 1
+		for _, item in Config.Throwables do
+			data.Owned[item.Id] = true
+			data.Discovered[item.Id] = true
+		end
+		data.Equipped = Config.Throwables[#Config.Throwables].Id
+		for _, u in Config.Upgrades do
+			data.Upgrades[u.Id] = u.Max
+		end
+		data.RebirthTokens = 999
+		-- One of every pet, plus a full team of the best one, all following you.
+		local best = Pets.List[1]
+		for _, def in Pets.List do
+			if def.Boost > best.Boost then
+				best = def
+			end
+		end
+		data.Pets = {}
+		data.EquippedPets = {}
+		local function give(id: string): number
+			data.PetCounter += 1
+			table.insert(data.Pets, { Id = id, Uid = data.PetCounter })
+			return data.PetCounter
+		end
+		for _ = 1, Pets.BaseSlots + Pets.ExtraSlotsFromPass do
+			table.insert(data.EquippedPets, give(best.Id))
+		end
+		for _, def in Pets.List do
+			if def.Id ~= best.Id then
+				give(def.Id)
+			end
+		end
 	end
 	if player.Parent then
 		updatePetAttribute(player, data)
