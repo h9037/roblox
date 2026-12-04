@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Pets = require(ReplicatedStorage.Shared.Pets)
+local ThrowableLooks = require(ReplicatedStorage.Shared.ThrowableLooks)
 local PlayerData = require(script.Parent.PlayerData)
 local World = require(script.Parent.World)
 local Leaderboard = require(script.Parent.Leaderboard)
@@ -241,6 +242,8 @@ local function throw(player: Player, charge: any)
 	ball.Material = item.Material or Enum.Material.SmoothPlastic
 	ball.CanQuery = false
 	ball.CustomPhysicalProperties = PhysicalProperties.new(2, Config.RollFriction, Config.Bounciness, 10, 10)
+	-- Make it look like the real object (extra weightless parts glued on).
+	ThrowableLooks.Dress(ball, item, true)
 
 	-- A colorful trail behind the throw that everyone can see.
 	local a0 = Instance.new("Attachment")

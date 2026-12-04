@@ -844,7 +844,6 @@ local SCENERY: { [string]: (number, number) -> () } = {
 	end,
 	Volcano = function(from, to)
 		alongSides(from, to, 40 * spacing(from), 5, 150, function(x, z) lavaPool(x, z) end)
-		alongSides(from, to, 30 * spacing(from), 5, 40, function(x, z) crystal(x, z) end)
 		alongSides(from, to, 400, 220, 380, function(x, z) volcano(x, z, rng:NextNumber(140, 240)) end)
 	end,
 	["Candy Land"] = function(from, to)

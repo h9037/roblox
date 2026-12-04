@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Ui = require(script.Parent.Ui)
 local Effects = require(script.Parent.Effects)
+local ThrowableLooks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ThrowableLooks"))
 local PetUi = require(script.Parent.PetUi)
 local Pets = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pets"))
 local Theme = Config.Theme
@@ -370,14 +371,24 @@ local function preview(item: Config.Throwable, parent: Instance): ViewportFrame
 	})
 	local p = Instance.new("Part")
 	p.Shape = item.Shape
-	p.Size = Vector3.one * 2
+	p.Size = Vector3.one * item.Size
 	p.Color = item.Color
 	p.Material = item.Material or Enum.Material.SmoothPlastic
 	p.Anchored = true
-	p.CFrame = CFrame.Angles(0.4, 0.6, 0)
+	p.CFrame = CFrame.new()
+	ThrowableLooks.Dress(p, item, false)
+	-- Remember the real colors so the "???" silhouette can be undone.
+	for _, part in { p, table.unpack(p:GetChildren()) } do
+		if part:IsA("BasePart") then
+			part:SetAttribute("OrigColor", part.Color)
+			part:SetAttribute("OrigMaterial", part.Material.Name)
+		end
+	end
+	ThrowableLooks.Place(p, CFrame.Angles(0.3, 0.6, 0))
 	p.Parent = vf
+	local d = item.Size * 2.3
 	local cam = Instance.new("Camera")
-	cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.6, 4.2), Vector3.zero)
+	cam.CFrame = CFrame.lookAt(Vector3.new(0, d * 0.15, -d), Vector3.zero)
 	cam.FieldOfView = 45
 	cam.Parent = vf
 	vf.CurrentCamera = cam
@@ -444,7 +455,7 @@ RunService.Heartbeat:Connect(function(dt)
 	for _, c in cards do
 		local p = c.Viewport:FindFirstChildOfClass("Part")
 		if p then
-			p.CFrame *= CFrame.Angles(0, dt * 1.2, 0)
+			ThrowableLooks.Place(p, p.CFrame * CFrame.Angles(0, dt * 1.2, 0))
 		end
 	end
 end)
@@ -876,8 +887,14 @@ local function refresh()
 		c.Mult.Text = if known then "x" .. Ui.short(item.Multiplier) .. " coins" else "x?? coins"
 		local model = c.Viewport:FindFirstChildOfClass("Part")
 		if model then
-			model.Color = if known then item.Color else Color3.fromRGB(20, 20, 30)
-			model.Material = if known then (item.Material or Enum.Material.SmoothPlastic) else Enum.Material.SmoothPlastic
+			for _, part in { model, table.unpack(model:GetChildren()) } do
+				if part:IsA("BasePart") then
+					local origColor = part:GetAttribute("OrigColor") :: Color3?
+					local origMat = part:GetAttribute("OrigMaterial") :: string?
+					part.Color = if known then (origColor or part.Color) else Color3.fromRGB(20, 20, 30)
+					part.Material = if known and origMat then (Enum.Material :: any)[origMat] else Enum.Material.SmoothPlastic
+				end
+			end
 		end
 		if state.Equipped == item.Id then
 			c.Buy.Text = "EQUIPPED"
