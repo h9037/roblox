@@ -166,23 +166,21 @@ end)
 autoButton.Visible = Config.GamePasses.AutoThrow ~= 0
 local autoOn = false
 
--- Right menu: eggs and pets. (A row along the top right on phones, where
--- the big THROW button needs the space lower down.)
+-- Right menu: eggs and pets in the lower right, mirroring the left menu.
+-- (On phones it sits above the big THROW button.) SFX goes under it.
 local petMenu = make("Frame", {
-	AnchorPoint = Vector2.new(1, if isTouch then 0 else 0.5),
-	Position = if isTouch then UDim2.new(1, -16, 0, 70) else UDim2.new(1, -16, 0.5, 0),
-	Size = if isTouch then UDim2.fromOffset(0, 72) else UDim2.fromOffset(92, 0),
-	AutomaticSize = if isTouch then Enum.AutomaticSize.X else Enum.AutomaticSize.Y,
+	AnchorPoint = Vector2.new(1, 1),
+	Position = if isTouch then UDim2.new(1, -16, 1, -240) else UDim2.new(1, -16, 1, -70),
+	Size = UDim2.fromOffset(menuCell * 2 + 8, menuCell),
 	BackgroundTransparency = 1,
 	Parent = gui,
 }, {
-	make("UIListLayout", {
-		Padding = UDim.new(0, 10),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		FillDirection = if isTouch then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
-	}),
+	make("UIGridLayout", { CellSize = UDim2.fromOffset(menuCell, menuCell), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
-local petMenuSize = if isTouch then UDim2.fromOffset(72, 72) else UDim2.new(1, 0, 0, 92)
+local petMenuSize = menuSize
+sfxButton.Parent = gui
+sfxButton.AnchorPoint = Vector2.new(1, 1)
+sfxButton.Position = UDim2.new(1, -16, 1, -16)
 local eggsButton = Ui.button({ Text = "EGGS", Color = Theme.Orange, Size = petMenuSize, Parent = petMenu, LayoutOrder = 1 })
 local petsButton = Ui.button({ Text = "PETS", Color = Theme.Purple, Size = petMenuSize, Parent = petMenu, LayoutOrder = 2 })
 
