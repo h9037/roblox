@@ -147,7 +147,7 @@ local function throw(player: Player, charge: any)
 	ball.Shape = item.Shape
 	ball.Size = Vector3.one * item.Size
 	ball.Color = item.Color
-	ball.Material = Enum.Material.SmoothPlastic
+	ball.Material = item.Material or Enum.Material.SmoothPlastic
 	ball.CanQuery = false
 	ball.CustomPhysicalProperties = PhysicalProperties.new(2, Config.RollFriction, Config.Bounciness, 10, 10)
 

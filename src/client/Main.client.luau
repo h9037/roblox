@@ -270,7 +270,7 @@ local function preview(item: Config.Throwable, parent: Instance): ViewportFrame
 	p.Shape = item.Shape
 	p.Size = Vector3.one * 2
 	p.Color = item.Color
-	p.Material = Enum.Material.SmoothPlastic
+	p.Material = item.Material or Enum.Material.SmoothPlastic
 	p.Anchored = true
 	p.CFrame = CFrame.Angles(0.4, 0.6, 0)
 	p.Parent = vf
