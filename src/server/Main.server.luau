@@ -10,12 +10,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 local PlayerData = require(script.Parent.PlayerData)
 local World = require(script.Parent.World)
 local Leaderboard = require(script.Parent.Leaderboard)
+local EggStands = require(script.Parent.EggStands)
 
 World.Build()
 Leaderboard.Start()
+EggStands.Build()
 
 -- Remotes -----------------------------------------------------------------
 -- Request: client -> server, (action: string, arg: any)
@@ -23,6 +26,7 @@ Leaderboard.Start()
 -- Launched: server -> client, a throw just left your hand (perfect: boolean)
 -- Landed:  server -> client, the throw first hit the ground (position)
 -- Thrown:  server -> client, the throw stopped rolling: result (distance, coins)
+-- Hatched: server -> client, an egg was opened: { Egg, Pet, Uid, Equipped }
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
@@ -41,6 +45,9 @@ landedRemote.Parent = remotes
 local launchedRemote = Instance.new("RemoteEvent")
 launchedRemote.Name = "Launched"
 launchedRemote.Parent = remotes
+local hatchedRemote = Instance.new("RemoteEvent")
+hatchedRemote.Name = "Hatched"
+hatchedRemote.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 -- Thrown objects live in a "persistent" model so they keep showing on
@@ -73,9 +80,54 @@ local function ownsPass(player: Player, passName: string): boolean
 	return result
 end
 
+-- Pets --------------------------------------------------------------------------
+
+local function petSlots(player: Player): number
+	return Pets.BaseSlots + (if ownsPass(player, "ExtraPetSlots") then Pets.ExtraSlotsFromPass else 0)
+end
+
+local function findPet(data: PlayerData.Data, uid: any): (number?, PlayerData.Pet?)
+	for i, pet in data.Pets do
+		if pet.Uid == uid then
+			return i, pet
+		end
+	end
+	return nil, nil
+end
+
+-- Equipped pets add up: two +25% pets = +50% coins.
+local function petBoost(data: PlayerData.Data): number
+	local total = 0
+	for _, uid in data.EquippedPets do
+		local _, pet = findPet(data, uid)
+		local def = pet and Pets.Get(pet.Id)
+		if def then
+			total += def.Boost
+		end
+	end
+	return total
+end
+
+-- Everyone's client draws the pets following each player, so the server
+-- lists which ones are out in an attribute on the player ("Puppy,Kitty").
+local function updatePetAttribute(player: Player, data: PlayerData.Data)
+	local slots = petSlots(player)
+	while #data.EquippedPets > slots do
+		table.remove(data.EquippedPets)
+	end
+	local ids = {}
+	for _, uid in data.EquippedPets do
+		local _, pet = findPet(data, uid)
+		if pet then
+			table.insert(ids, pet.Id)
+		end
+	end
+	player:SetAttribute("Pets", table.concat(ids, ","))
+end
+
 local function coinMultiplier(player: Player): number
 	local data = PlayerData.Get(player)
-	local m = if data then Config.RebirthCoinMultiplier(data.Rebirths) else 1
+	local m = if data then Config.RebirthCoinMultiplier(data.Rebirths) * (1 + petBoost(data)) else 1
 	if ownsPass(player, "DoubleCoins") then
 		m *= Config.DoubleCoinsMultiplier
 	end
@@ -122,6 +174,11 @@ local function pushState(player: Player)
 		DailyDay = dailyDay,
 		DailyReward = Config.DailyReward(data.StrengthLevel, dailyDay),
 		DailyWait = dailyWait,
+		Pets = data.Pets,
+		EquippedPets = data.EquippedPets,
+		PetSlots = petSlots(player),
+		PetBoost = petBoost(data),
+		ExtraPetSlots = ownsPass(player, "ExtraPetSlots"),
 	})
 end
 
@@ -367,6 +424,96 @@ local function claimDaily(player: Player)
 	pushState(player)
 end
 
+-- Eggs and pets ------------------------------------------------------------------
+
+local rng = Random.new()
+local lastHatch: { [Player]: number } = {}
+
+local function hatch(player: Player, eggId: any)
+	local data = PlayerData.Get(player)
+	local egg = if type(eggId) == "string" then Pets.GetEgg(eggId) else nil
+	if not data or not egg then
+		return
+	end
+	local now = os.clock()
+	if now - (lastHatch[player] or 0) < 1 then
+		return
+	end
+	if data.Coins < egg.Price or #data.Pets >= Pets.MaxStorage then
+		return
+	end
+	lastHatch[player] = now
+	data.Coins -= egg.Price
+	local petId = Pets.Roll(egg, rng)
+	data.PetCounter += 1
+	local pet = { Id = petId, Uid = data.PetCounter }
+	table.insert(data.Pets, pet)
+	-- Put it straight on if there's a free slot.
+	local equipped = #data.EquippedPets < petSlots(player)
+	if equipped then
+		table.insert(data.EquippedPets, pet.Uid)
+	end
+	updatePetAttribute(player, data)
+	hatchedRemote:FireClient(player, { Egg = egg.Id, Pet = petId, Uid = pet.Uid, Equipped = equipped })
+	pushState(player)
+end
+
+local function equipPet(player: Player, uid: any)
+	local data = PlayerData.Get(player)
+	if not data or not findPet(data, uid) or table.find(data.EquippedPets, uid) then
+		return
+	end
+	if #data.EquippedPets >= petSlots(player) then
+		return
+	end
+	table.insert(data.EquippedPets, uid)
+	updatePetAttribute(player, data)
+	pushState(player)
+end
+
+local function unequipPet(player: Player, uid: any)
+	local data = PlayerData.Get(player)
+	local index = data and table.find(data.EquippedPets, uid)
+	if data and index then
+		table.remove(data.EquippedPets, index)
+		updatePetAttribute(player, data)
+		pushState(player)
+	end
+end
+
+local function equipBest(player: Player)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	local sorted = table.clone(data.Pets)
+	table.sort(sorted, function(a, b)
+		local da, db = Pets.Get(a.Id), Pets.Get(b.Id)
+		return (if da then da.Boost else 0) > (if db then db.Boost else 0)
+	end)
+	data.EquippedPets = {}
+	for i = 1, math.min(petSlots(player), #sorted) do
+		table.insert(data.EquippedPets, sorted[i].Uid)
+	end
+	updatePetAttribute(player, data)
+	pushState(player)
+end
+
+local function deletePet(player: Player, uid: any)
+	local data = PlayerData.Get(player)
+	local index = data and findPet(data, uid)
+	if not data or not index then
+		return
+	end
+	table.remove(data.Pets, index)
+	local eq = table.find(data.EquippedPets, uid)
+	if eq then
+		table.remove(data.EquippedPets, eq)
+	end
+	updatePetAttribute(player, data)
+	pushState(player)
+end
+
 requestRemote.OnServerEvent:Connect(function(player: Player, action: any, arg: any)
 	if action == "Throw" then
 		throw(player, arg)
@@ -378,6 +525,16 @@ requestRemote.OnServerEvent:Connect(function(player: Player, action: any, arg: a
 		rebirth(player)
 	elseif action == "ClaimDaily" then
 		claimDaily(player)
+	elseif action == "Hatch" then
+		hatch(player, arg)
+	elseif action == "EquipPet" then
+		equipPet(player, arg)
+	elseif action == "UnequipPet" then
+		unequipPet(player, arg)
+	elseif action == "EquipBest" then
+		equipBest(player)
+	elseif action == "DeletePet" then
+		deletePet(player, arg)
 	elseif action == "Ready" then
 		pushState(player)
 	end
@@ -392,6 +549,10 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Playe
 			passCache[player] = passCache[player] or {}
 			passCache[player][name] = true
 		end
+	end
+	local data = PlayerData.Get(player)
+	if data then
+		updatePetAttribute(player, data)
 	end
 	pushState(player)
 end)
@@ -417,6 +578,7 @@ local function onPlayerAdded(player: Player)
 		data.Coins = Config.StudioTestCoins
 	end
 	if player.Parent then
+		updatePetAttribute(player, data)
 		pushState(player)
 	else
 		PlayerData.Release(player)
@@ -432,6 +594,7 @@ Players.PlayerRemoving:Connect(function(player)
 	PlayerData.Release(player)
 	lastThrow[player] = nil
 	activeThrow[player] = nil
+	lastHatch[player] = nil
 	passCache[player] = nil
 end)
 

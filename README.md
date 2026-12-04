@@ -52,6 +52,10 @@ Enable Studio Access to API Services*. In newer Studio this is
 | `src/client/Main.client.luau` | StarterPlayerScripts > Client > Main | Screen layout, shop, power meter, throw controls. |
 | `src/client/Ui.luau` | StarterPlayerScripts > Client > Ui | Cartoon button and animation helpers. |
 | `src/client/Effects.luau` | StarterPlayerScripts > Client > Effects | Sounds, screen shake, particles, chase camera. |
+| `src/client/PetUi.luau` | StarterPlayerScripts > Client > PetUi | Egg shop, hatching animation, pet inventory. |
+| `src/client/PetFollow.client.luau` | StarterPlayerScripts > Client > PetFollow | Draws everyone's pets following them. |
+| `src/shared/Pets.luau` | ReplicatedStorage > Shared > Pets | Every egg and pet (odds, coin boosts, looks). |
+| `src/server/EggStands.luau` | ServerScriptService > Server > EggStands | The egg stands at the back of the launch pen. |
 
 ## Turning on the game passes
 
@@ -60,6 +64,7 @@ Enable Studio Access to API Services*. In newer Studio this is
 2. Copy its ID into `src/shared/Config.luau` under `Config.GamePasses`:
    - `DoubleCoins`: doubles all coins earned.
    - `AutoThrow`: throws automatically, one after another; players switch it on and off with the AUTO button.
+   - `ExtraPetSlots`: lets players have 2 more pets out at once (5 instead of 3).
    Each button appears in game as soon as its ID is filled in.
 
 ## Building your own map

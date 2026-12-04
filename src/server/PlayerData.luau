@@ -19,7 +19,14 @@ export type Data = {
 	Discovered: { [string]: boolean }, -- throwables ever bought (stay revealed after rebirth)
 	LastDaily: number, -- os.time() of the last daily reward claim
 	DailyStreak: number, -- how many days in a row (1-7, then loops)
+	Pets: { Pet }, -- every pet owned (kept through rebirth)
+	EquippedPets: { number }, -- Uids of the pets following you
+	PetCounter: number, -- gives each new pet a unique Uid
 }
+
+export type Pet = { Id: string, Uid: number }
+
+local Pets = require(ReplicatedStorage.Shared.Pets)
 
 local PlayerData = {}
 
@@ -47,6 +54,9 @@ local function defaultData(): Data
 		Discovered = { Pebble = true },
 		LastDaily = 0,
 		DailyStreak = 0,
+		Pets = {},
+		EquippedPets = {},
+		PetCounter = 0,
 	}
 end
 
@@ -65,6 +75,24 @@ local function reconcile(saved: any): Data
 	for id in data.Owned do
 		data.Discovered[id] = true
 	end
+	-- Drop any pets that no longer exist, and equipped Uids we don't own.
+	local pets: { Pet } = {}
+	local owned: { [number]: boolean } = {}
+	for _, pet in data.Pets do
+		if type(pet) == "table" and type(pet.Id) == "string" and type(pet.Uid) == "number" and Pets.Get(pet.Id) then
+			table.insert(pets, { Id = pet.Id, Uid = pet.Uid })
+			owned[pet.Uid] = true
+			data.PetCounter = math.max(data.PetCounter, pet.Uid)
+		end
+	end
+	data.Pets = pets
+	local equipped: { number } = {}
+	for _, uid in data.EquippedPets do
+		if owned[uid] and not table.find(equipped, uid) then
+			table.insert(equipped, uid)
+		end
+	end
+	data.EquippedPets = equipped
 	if not data.Owned[data.Equipped] or not Config.GetThrowable(data.Equipped) then
 		data.Equipped = "Pebble"
 	end

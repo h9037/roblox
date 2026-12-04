@@ -146,6 +146,7 @@ end
 Config.GamePasses = {
 	DoubleCoins = 0,
 	AutoThrow = 0, -- throws for you over and over (players can turn it on/off)
+	ExtraPetSlots = 0, -- +2 pets out at once
 }
 
 -- How Auto Throw aims: it lets go somewhere in this part of the meter,

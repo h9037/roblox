@@ -12,6 +12,8 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Ui = require(script.Parent.Ui)
 local Effects = require(script.Parent.Effects)
+local PetUi = require(script.Parent.PetUi)
+local Pets = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pets"))
 local Theme = Config.Theme
 local make = Ui.make
 
@@ -21,6 +23,7 @@ local stateRemote = remotes:WaitForChild("State") :: RemoteEvent
 local thrownRemote = remotes:WaitForChild("Thrown") :: RemoteEvent
 local launchedRemote = remotes:WaitForChild("Launched") :: RemoteEvent
 local landedRemote = remotes:WaitForChild("Landed") :: RemoteEvent
+local hatchedRemote = remotes:WaitForChild("Hatched") :: RemoteEvent
 
 local player = Players.LocalPlayer
 local isTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -39,6 +42,11 @@ local state = {
 	DailyDay = 1,
 	DailyReward = 0,
 	DailyWait = 0,
+	Pets = {} :: { { Id: string, Uid: number } },
+	EquippedPets = {} :: { number },
+	PetSlots = Pets.BaseSlots,
+	PetBoost = 0,
+	ExtraPetSlots = false,
 }
 
 local showBanner: (string, Color3) -> () -- defined further down
@@ -114,6 +122,26 @@ local rebirthButton = Ui.button({ Text = "RE-\nBIRTH", Color = Theme.Pink, Size 
 local dailyButton = Ui.button({ Text = "DAILY\nGIFT", Color = Theme.Green, Size = menuSize, Parent = menu, LayoutOrder = 0 })
 autoButton.Visible = Config.GamePasses.AutoThrow ~= 0
 local autoOn = false
+
+-- Right menu: eggs and pets. (A row along the top right on phones, where
+-- the big THROW button needs the space lower down.)
+local petMenu = make("Frame", {
+	AnchorPoint = Vector2.new(1, if isTouch then 0 else 0.5),
+	Position = if isTouch then UDim2.new(1, -16, 0, 70) else UDim2.new(1, -16, 0.5, 0),
+	Size = if isTouch then UDim2.fromOffset(0, 72) else UDim2.fromOffset(92, 0),
+	AutomaticSize = if isTouch then Enum.AutomaticSize.X else Enum.AutomaticSize.Y,
+	BackgroundTransparency = 1,
+	Parent = gui,
+}, {
+	make("UIListLayout", {
+		Padding = UDim.new(0, 10),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		FillDirection = if isTouch then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
+	}),
+})
+local petMenuSize = if isTouch then UDim2.fromOffset(72, 72) else UDim2.new(1, 0, 0, 92)
+local eggsButton = Ui.button({ Text = "EGGS", Color = Theme.Orange, Size = petMenuSize, Parent = petMenu, LayoutOrder = 1 })
+local petsButton = Ui.button({ Text = "PETS", Color = Theme.Purple, Size = petMenuSize, Parent = petMenu, LayoutOrder = 2 })
 
 -- Upgrade button (bottom middle)
 local upgradeButton = Ui.button({
@@ -497,7 +525,7 @@ refreshPanels = function()
 	local need = Config.RebirthLevel(state.Rebirths)
 	local nextMult = Config.RebirthCoinMultiplier(state.Rebirths + 1)
 	local nextPower = math.floor((Config.RebirthPowerMultiplier(state.Rebirths + 1) - 1) * 100 + 0.5)
-	rebirthInfo.Text = ("Start over with 0 coins, Strength 1 and only the Pebble.\nIn return: x%s coins and +%d%% throw power forever!"):format(tostring(nextMult), nextPower)
+	rebirthInfo.Text = ("Start over with 0 coins, Strength 1 and only the Pebble (your pets stay!).\nIn return: x%s coins and +%d%% throw power forever!"):format(tostring(nextMult), nextPower)
 	local ready = state.StrengthLevel >= need
 	rebirthNeed.Text = if ready then "You're ready!" else ("Needs Strength %d (you have %d)"):format(need, state.StrengthLevel)
 	Ui.setButtonColor(rebirthConfirm, if ready then Theme.Yellow else Color3.fromRGB(130, 140, 150))
@@ -692,7 +720,24 @@ stateRemote.OnClientEvent:Connect(function(newState)
 	end
 	firstState = false
 	refresh()
+	PetUi.refresh()
 end)
+
+-- Eggs and pets ------------------------------------------------------------------------
+
+PetUi.init({
+	Gui = gui,
+	State = state,
+	Request = requestRemote,
+	Hatched = hatchedRemote,
+	Panel = panel,
+	OpenPanel = openPanel,
+	ShowBanner = function(text, color)
+		showBanner(text, color)
+	end,
+	Badge = upgradeBadge,
+	IsTouch = isTouch,
+}, eggsButton, petsButton)
 
 -- Buttons ------------------------------------------------------------------------------
 
@@ -866,7 +911,7 @@ local function startCharge()
 		end
 		return
 	end
-	if charging or shop.Visible or os.clock() - lastSent < Config.ThrowCooldown then
+	if charging or shop.Visible or PetUi.isBlocking() or os.clock() - lastSent < Config.ThrowCooldown then
 		return
 	end
 	charging = true
@@ -924,7 +969,7 @@ end)
 task.spawn(function()
 	while true do
 		task.wait(0.25)
-		if autoOn and state.AutoThrow and not busy and not charging and not shop.Visible and os.clock() - lastResult > 1.2 then
+		if autoOn and state.AutoThrow and not busy and not charging and not shop.Visible and not PetUi.isBlocking() and os.clock() - lastResult > 1.2 then
 			startCharge()
 			if charging then
 				local target = Config.AutoThrowMin + math.random() * (Config.AutoThrowMax - Config.AutoThrowMin)
