@@ -20,22 +20,42 @@ local soundCache: { [string]: Sound } = {}
 
 Effects.soundsOn = true -- the SFX button in the corner switches this
 
+local function makeSound(name: string, id: string): Sound
+	local s = Instance.new("Sound")
+	s.Name = "Sfx_" .. name
+	s.SoundId = id
+	s.Volume = 0.6
+	s.Parent = SoundService
+	soundCache[name] = s
+	return s
+end
+
+-- Load every sound up front, so the first play isn't silent while it loads,
+-- and say in the Output window if one can't be loaded.
+task.spawn(function()
+	local list = {}
+	for name, id in Config.Sounds :: any do
+		if id ~= "" then
+			table.insert(list, makeSound(name, id))
+		end
+	end
+	game:GetService("ContentProvider"):PreloadAsync(list, function(assetId, status)
+		if status ~= Enum.AssetFetchStatus.Success then
+			warn(("[Sounds] Could not load %s (%s). It may be private or not allowed in this game."):format(assetId, tostring(status)))
+		end
+	end)
+end)
+
 function Effects.sound(name: string, pitch: number?, volume: number?)
 	local id = (Config.Sounds :: any)[name] :: string?
 	if not id or id == "" or not Effects.soundsOn then
 		return
 	end
-	local key = name .. tostring(pitch)
-	local s = soundCache[key]
-	if not s then
-		s = Instance.new("Sound")
-		s.SoundId = id
-		s.PlaybackSpeed = pitch or 1
-		s.Volume = volume or 0.6
-		s.Parent = SoundService
-		soundCache[key] = s
-	end
-	SoundService:PlayLocalSound(s)
+	local s = soundCache[name] or makeSound(name, id)
+	s.PlaybackSpeed = pitch or 1
+	s.Volume = volume or 0.6
+	s.TimePosition = 0
+	s:Play()
 end
 
 -- Camera: shake and follow ----------------------------------------------------------
