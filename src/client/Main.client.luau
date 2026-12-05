@@ -129,7 +129,7 @@ passButton.Visible = Config.GamePasses.DoubleCoins ~= 0
 local autoButton = Ui.button({ Text = "AUTO\nTHROW", Color = Theme.Orange, Size = menuSize, Parent = menu, LayoutOrder = 5 })
 local rebirthButton = Ui.button({ Text = "RE-\nBIRTH", Color = Theme.Pink, Size = menuSize, Parent = menu, LayoutOrder = 3 })
 local dailyButton = Ui.button({ Text = "DAILY\nGIFT", Color = Theme.Green, Size = menuSize, Parent = menu, LayoutOrder = 1 })
-local codesButton = Ui.button({ Text = "CODES", Color = Color3.fromRGB(60, 190, 200), Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 3 })
+local codesButton = Ui.button({ Text = "CODES", Color = Color3.fromRGB(60, 190, 200), Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 4 })
 
 -- Settings gear (in the left menu): opens a window with the music and
 -- sound switches and the codes button.
@@ -166,7 +166,7 @@ do
 	}, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
 end
 local musicButton = Ui.button({ Text = "MUSIC ON", Color = Theme.Blue, Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 1 })
-local sfxButton = Ui.button({ Text = "SFX ON", Color = Theme.Blue, Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 2 })
+local sfxButton = Ui.button({ Text = "SFX ON", Color = Theme.Blue, Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 3 })
 local music = make("Sound", {
 	Name = "Music",
 	Looped = false,
@@ -202,7 +202,7 @@ music.Ended:Connect(nextTrack)
 if #tracks > 0 then
 	nextTrack()
 else
-	musicButton.Visible = false -- no tracks chosen yet
+	musicButton.Visible = false -- no tracks chosen yet (hides the music row)
 end
 musicButton.Activated:Connect(function()
 	musicOn = not musicOn
@@ -791,10 +791,135 @@ end)
 -- Settings window: music, sound effects and codes.
 local settingsPanel, settingsBody = panel("SETTINGS", Color3.fromRGB(110, 120, 150), 320)
 make("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder, Parent = settingsBody })
-for _, b in { musicButton, sfxButton, codesButton } do
+for _, b in { sfxButton, codesButton } do
 	b.ZIndex = 10
 	b.Parent = settingsBody
 end
+
+-- Music row: the ON/OFF button plus a dropdown arrow that opens a volume slider.
+local musicRow = make("Frame", {
+	Size = UDim2.new(1, 0, 0, 64),
+	BackgroundTransparency = 1,
+	LayoutOrder = 1,
+	Visible = musicButton.Visible,
+	Parent = settingsBody,
+})
+musicButton.Visible = true
+musicButton.Size = UDim2.new(1, -76, 1, 0)
+musicButton.ZIndex = 10
+musicButton.Parent = musicRow
+local dropButton = Ui.button({ Text = "", Color = Theme.Blue, Size = UDim2.fromOffset(64, 64), Parent = musicRow })
+dropButton.AnchorPoint = Vector2.new(1, 0)
+dropButton.Position = UDim2.fromScale(1, 0)
+dropButton.ZIndex = 10
+local chevron = make("Frame", { -- a "V" made of two bars; turns upside down when open
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(30, 30),
+	BackgroundTransparency = 1,
+	ZIndex = 11,
+	Parent = dropButton,
+})
+for side = -1, 1, 2 do
+	make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, side * 6, 0.5, 0),
+		Size = UDim2.fromOffset(6, 20),
+		Rotation = -side * 45,
+		BackgroundColor3 = Theme.White,
+		BorderSizePixel = 0,
+		ZIndex = 11,
+		Parent = chevron,
+	}, { Ui.corner(3) })
+end
+
+local volumeRow = make("Frame", {
+	Size = UDim2.new(1, 0, 0, 52),
+	BackgroundTransparency = 1,
+	LayoutOrder = 2,
+	Visible = false,
+	ZIndex = 10,
+	Parent = settingsBody,
+})
+local volumeLabel = make("TextLabel", {
+	Size = UDim2.new(0, 120, 1, 0),
+	BackgroundTransparency = 1,
+	Font = Ui.Font,
+	TextScaled = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.White,
+	Text = "",
+	ZIndex = 10,
+	Parent = volumeRow,
+}, { Ui.textStroke(2.5), make("UITextSizeConstraint", { MaxTextSize = 26 }) })
+local track = make("Frame", {
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 132, 0.5, 0),
+	Size = UDim2.new(1, -150, 0, 14),
+	BackgroundColor3 = Color3.fromRGB(60, 65, 85),
+	ZIndex = 10,
+	Parent = volumeRow,
+}, { Ui.corner(7), Ui.stroke(2.5) })
+local fill = make("Frame", {
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Theme.Yellow,
+	ZIndex = 11,
+	Parent = track,
+}, { Ui.corner(7) })
+local knob = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0, 0.5),
+	Size = UDim2.fromOffset(32, 32),
+	BackgroundColor3 = Theme.White,
+	ZIndex = 12,
+	Parent = track,
+}, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Ui.stroke(3) })
+
+local function setVolume(v: number)
+	v = math.clamp(v, 0, 1)
+	music.Volume = v
+	fill.Size = UDim2.fromScale(v, 1)
+	knob.Position = UDim2.fromScale(v, 0.5)
+	volumeLabel.Text = ("VOL %d%%"):format(math.round(v * 100))
+end
+setVolume(Config.Music.Volume)
+
+local dragging = false
+local function dragTo(x: number)
+	setVolume((x - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X))
+end
+for _, target in { track, knob } do
+	target.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragTo(input.Position.X)
+		end
+	end)
+end
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		dragTo(input.Position.X)
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+-- Opening the dropdown makes the window taller to fit the slider.
+local SETTINGS_H, SETTINGS_OPEN_H = 320, 384
+dropButton.Activated:Connect(function()
+	Effects.sound("Click")
+	volumeRow.Visible = not volumeRow.Visible
+	chevron.Rotation = if volumeRow.Visible then 180 else 0
+	local h = if volumeRow.Visible then SETTINGS_OPEN_H else SETTINGS_H
+	settingsPanel.Size = UDim2.fromOffset(settingsPanel.Size.X.Offset, h)
+	local limit = settingsPanel:FindFirstChildOfClass("UISizeConstraint")
+	if limit then
+		limit.MaxSize = Vector2.new(limit.MaxSize.X, h)
+	end
+end)
 gearButton.Activated:Connect(function()
 	Effects.sound("Click")
 	togglePanel(settingsPanel)
