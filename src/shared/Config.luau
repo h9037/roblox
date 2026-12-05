@@ -53,6 +53,7 @@ Config.Theme = {
 -- Distance zones along the field, each with its own color, name and scenery
 -- (scenery is built in src/server/World.luau). Zones get longer the farther
 -- out they are, so there is always somewhere new to reach.
+Config.ThrowLineZ = 17 -- every throw starts here (front of the launch pad); distance signs count from it
 Config.FieldLength = 50000 -- if you change this, change SoftCapEnd too
 
 Config.Zones = {

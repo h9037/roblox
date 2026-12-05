@@ -236,7 +236,8 @@ local function throw(player: Player, charge: any)
 	-- Always straight down the field (it runs along -Z), whichever way the
 	-- player is facing, so throws can't fly off the side of the map.
 	local flat = Vector3.new(0, 0, -1)
-	local origin = root.Position + flat * 3 + Vector3.new(0, 2, 0)
+	-- Always launched from the throw line, so the distance signs are exact.
+	local origin = Vector3.new(root.Position.X, root.Position.Y + 2, Config.ThrowLineZ)
 
 	local ball = Instance.new("Part")
 	ball.Name = player.Name .. "_" .. item.Id
@@ -338,7 +339,7 @@ local function throw(player: Player, charge: any)
 			rollConnection:Disconnect()
 		end
 		local stopped = ball.Position
-		local distance = math.min(Vector3.new(stopped.X - origin.X, 0, stopped.Z - origin.Z).Magnitude, Config.FieldLength)
+		local distance = math.clamp(Config.ThrowLineZ - stopped.Z, 0, Config.FieldLength)
 		local bonus = if perfect then Config.PerfectCoinBonus else 1
 		local coins = math.floor(distance * Config.CoinsPerStud * item.Multiplier * coinMultiplier(player) * bonus)
 		local current = PlayerData.Get(player)

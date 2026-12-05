@@ -192,7 +192,7 @@ local function buildMarkers()
 		local line = decor({
 			Name = "Line",
 			Size = Vector3.new(WIDTH, 0.2, 2),
-			Position = Vector3.new(0, 0.1, -z),
+			Position = Vector3.new(0, 0.1, Config.ThrowLineZ - z), -- measured from the throw line
 			Color = Theme.White,
 			Material = Enum.Material.SmoothPlastic,
 		})
