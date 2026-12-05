@@ -141,6 +141,10 @@ function PlayerData.Load(player: Player): Data
 		end
 	end
 	local data = reconcile(saved)
+	if saved == nil then
+		-- Brand new player: the first daily gift unlocks tomorrow, not today.
+		data.LastDaily = os.time()
+	end
 	cache[player] = data
 	return data
 end
