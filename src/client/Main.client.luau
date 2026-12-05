@@ -169,20 +169,50 @@ local musicButton = Ui.button({ Text = "MUSIC ON", Color = Theme.Blue, Size = UD
 local sfxButton = Ui.button({ Text = "SFX ON", Color = Theme.Blue, Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 2 })
 local music = make("Sound", {
 	Name = "Music",
-	SoundId = Config.Music.Main,
-	Looped = true,
+	Looped = false,
 	Volume = Config.Music.Volume,
 	Parent = game:GetService("SoundService"),
 })
-if Config.Music.Main ~= "" then
-	music:Play()
+-- Plays the tracks in a shuffled order, reshuffling after each full round.
+local tracks = Config.Music.Tracks
+local order: { string } = {}
+local musicOn = true
+local function nextTrack()
+	if #tracks == 0 then
+		return
+	end
+	if #order == 0 then
+		order = table.clone(tracks)
+		for i = #order, 2, -1 do
+			local j = math.random(i)
+			order[i], order[j] = order[j], order[i]
+		end
+		-- Don't play the same song twice in a row across rounds.
+		if #order > 1 and order[1] == music.SoundId then
+			order[1], order[#order] = order[#order], order[1]
+		end
+	end
+	music.SoundId = table.remove(order, 1) :: string
+	music.TimePosition = 0
+	if musicOn then
+		music:Play()
+	end
+end
+music.Ended:Connect(nextTrack)
+if #tracks > 0 then
+	nextTrack()
 else
-	musicButton.Visible = false -- no track chosen yet
+	musicButton.Visible = false -- no tracks chosen yet
 end
 musicButton.Activated:Connect(function()
-	music.Playing = not music.Playing
-	musicButton.Text = if music.Playing then "MUSIC ON" else "MUSIC OFF"
-	Ui.setButtonColor(musicButton, if music.Playing then Theme.Blue else Color3.fromRGB(130, 140, 150))
+	musicOn = not musicOn
+	if musicOn then
+		music:Resume()
+	else
+		music:Pause()
+	end
+	musicButton.Text = if musicOn then "MUSIC ON" else "MUSIC OFF"
+	Ui.setButtonColor(musicButton, if musicOn then Theme.Blue else Color3.fromRGB(130, 140, 150))
 end)
 sfxButton.Activated:Connect(function()
 	Effects.soundsOn = not Effects.soundsOn

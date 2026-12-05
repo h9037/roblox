@@ -104,11 +104,18 @@ Config.SoundVolumes = {
 	NewBest = 0.3,
 }
 
--- Background music. Paste a sound ID like "rbxassetid://1234567890" (from
--- the Toolbox in Studio: Audio, then Music). Empty = no music.
+-- Background music: these tracks play one after another in a shuffled order,
+-- then reshuffle. Add or remove IDs freely ("rbxassetid://" + the number).
 Config.Music = {
-	Main = "",
-	Volume = 0.3,
+	Tracks = {
+		"rbxassetid://74759151153855",
+		"rbxassetid://133045793536506",
+		"rbxassetid://82166860704964",
+		"rbxassetid://116943652471824",
+		"rbxassetid://135591605237065",
+		"rbxassetid://104290312473416",
+	},
+	Volume = 0.3, -- 0 = silent, 1 = loudest
 }
 
 -- Strength upgrades --------------------------------------------------------
