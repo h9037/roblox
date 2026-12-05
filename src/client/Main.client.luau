@@ -1288,29 +1288,45 @@ end)
 
 local tipArrow = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 1),
-	Size = UDim2.fromOffset(46, 60),
+	Size = UDim2.fromOffset(50, 60),
 	BackgroundTransparency = 1,
 	Visible = false,
 	ZIndex = 15,
 	Parent = gui,
 })
-make("Frame", { -- stem
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.fromScale(0.5, 0),
-	Size = UDim2.fromOffset(18, 34),
-	BackgroundColor3 = Theme.Yellow,
-	ZIndex = 15,
-	Parent = tipArrow,
-}, { Ui.stroke(3) })
-make("Frame", { -- head
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(0.5, 0, 0, 36),
-	Size = UDim2.fromOffset(32, 32),
-	Rotation = 45,
-	BackgroundColor3 = Theme.Yellow,
-	ZIndex = 15,
-	Parent = tipArrow,
-}, { Ui.stroke(3) })
+-- A clean down-arrow: a dark outline shape with a yellow one on top. The
+-- triangle head is a turned square cut in half by a CanvasGroup.
+local function arrowPart(color: Color3, z: number, stemWidth: number, stemTop: number, stemBottom: number, headWidth: number, headTop: number)
+	make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, stemTop),
+		Size = UDim2.fromOffset(stemWidth, stemBottom - stemTop),
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+		ZIndex = z,
+		Parent = tipArrow,
+	})
+	local head = make("CanvasGroup", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, headTop),
+		Size = UDim2.fromOffset(headWidth, headWidth / 2),
+		BackgroundTransparency = 1,
+		ZIndex = z,
+		Parent = tipArrow,
+	})
+	make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromOffset(headWidth / math.sqrt(2), headWidth / math.sqrt(2)),
+		Rotation = 45,
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+		ZIndex = z,
+		Parent = head,
+	})
+end
+arrowPart(Color3.fromRGB(30, 30, 40), 15, 22, 0, 37, 50, 35) -- outline
+arrowPart(Theme.Yellow, 16, 14, 4, 41, 30, 39) -- fill
 local tipText = make("TextLabel", {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Size = UDim2.fromOffset(300, 34),
