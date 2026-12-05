@@ -349,6 +349,7 @@ local function playHatch(result: { Egg: string, Pet: string, Uid: number, Equipp
 		Ui.tween(overlay, 0.2, { BackgroundTransparency = 1 })
 		task.wait(0.2)
 		overlay.Visible = false
+		ctx.Request:FireServer("HatchSeen", result.Uid) -- now the pet can come out
 		for _, c in overlay:GetChildren() do
 			c:Destroy()
 		end

@@ -121,15 +121,20 @@ end
 
 -- Everyone's client draws the pets following each player, so the server
 -- lists which ones are out in an attribute on the player ("Puppy,Kitty").
+-- Freshly hatched pets stay hidden until the player's hatch animation has
+-- finished revealing them (the client says "HatchSeen", or a timeout).
+local unrevealed: { [Player]: { [number]: boolean } } = {}
+
 local function updatePetAttribute(player: Player, data: PlayerData.Data)
 	local slots = petSlots(player)
 	while #data.EquippedPets > slots do
 		table.remove(data.EquippedPets)
 	end
+	local hidden = unrevealed[player]
 	local ids = {}
 	for _, uid in data.EquippedPets do
 		local _, pet = findPet(data, uid)
-		if pet then
+		if pet and not (hidden and hidden[uid]) then
 			table.insert(ids, pet.Id)
 		end
 	end
@@ -677,6 +682,19 @@ local function hatch(player: Player, eggId: any)
 	if equipped then
 		table.insert(data.EquippedPets, pet.Uid)
 	end
+	unrevealed[player] = unrevealed[player] or {}
+	unrevealed[player][pet.Uid] = true
+	local function reveal()
+		local hidden = unrevealed[player]
+		if hidden and hidden[pet.Uid] then
+			hidden[pet.Uid] = nil
+			local current = PlayerData.Get(player)
+			if current then
+				updatePetAttribute(player, current)
+			end
+		end
+	end
+	task.delay(30, reveal) -- in case the client never says it's done
 	updatePetAttribute(player, data)
 	hatchedRemote:FireClient(player, { Egg = egg.Id, Pet = petId, Uid = pet.Uid, Equipped = equipped })
 	pushState(player)
@@ -763,6 +781,13 @@ requestRemote.OnServerEvent:Connect(function(player: Player, action: any, arg: a
 		equipBest(player)
 	elseif action == "DeletePet" then
 		deletePet(player, arg)
+	elseif action == "HatchSeen" then
+		local hidden = unrevealed[player]
+		local data = PlayerData.Get(player)
+		if hidden and data and type(arg) == "number" and hidden[arg] then
+			hidden[arg] = nil
+			updatePetAttribute(player, data)
+		end
 	elseif action == "Ready" then
 		pushState(player)
 	end
@@ -890,6 +915,7 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	unrevealed[player] = nil
 	PlayerData.Release(player)
 	lastThrow[player] = nil
 	activeThrow[player] = nil
