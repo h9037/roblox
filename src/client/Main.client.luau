@@ -129,19 +129,46 @@ passButton.Visible = Config.GamePasses.DoubleCoins ~= 0
 local autoButton = Ui.button({ Text = "AUTO\nTHROW", Color = Theme.Orange, Size = menuSize, Parent = menu, LayoutOrder = 3 })
 local rebirthButton = Ui.button({ Text = "RE-\nBIRTH", Color = Theme.Pink, Size = menuSize, Parent = menu, LayoutOrder = 4 })
 local dailyButton = Ui.button({ Text = "DAILY\nGIFT", Color = Theme.Green, Size = menuSize, Parent = menu, LayoutOrder = 0 })
-local codesButton = Ui.button({ Text = "CODES", Color = Color3.fromRGB(60, 190, 200), Size = menuSize, Parent = menu, LayoutOrder = 5 })
+local codesButton = Ui.button({ Text = "CODES", Color = Color3.fromRGB(60, 190, 200), Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 3 })
 
--- Music and sound effect switches (top right corner).
-local audioRow = make("Frame", {
-	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -16, 0, 12),
-	Size = UDim2.fromOffset(0, 40),
-	AutomaticSize = Enum.AutomaticSize.X,
-	BackgroundTransparency = 1,
-	Parent = gui,
-}, { make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8) }) })
-local musicButton = Ui.button({ Text = "MUSIC ON", Color = Theme.Blue, Size = UDim2.fromOffset(96, 40), Parent = audioRow, LayoutOrder = 1 })
-local sfxButton = Ui.button({ Text = "SFX ON", Color = Theme.Blue, Size = UDim2.fromOffset(84, 40), Parent = audioRow, LayoutOrder = 2 })
+-- Settings gear (top right corner): opens a window with the music and
+-- sound switches and the codes button.
+local gearButton = Ui.button({ Text = "", Color = Color3.fromRGB(120, 130, 155), Size = UDim2.fromOffset(56, 56), Parent = gui })
+gearButton.AnchorPoint = Vector2.new(1, 0)
+gearButton.Position = UDim2.new(1, -16, 0, 12)
+do
+	-- The gear: four bars crossing make eight teeth, a wheel on top, a hole in the middle.
+	local white = Theme.White
+	for i = 0, 3 do
+		make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.22, 0.95),
+			Rotation = i * 45,
+			BackgroundColor3 = white,
+			BorderSizePixel = 0,
+			Parent = gearButton,
+		}, { Ui.corner(3) })
+	end
+	make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.7, 0.7),
+		BackgroundColor3 = white,
+		BorderSizePixel = 0,
+		Parent = gearButton,
+	}, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.3, 0.3),
+		BackgroundColor3 = Color3.fromRGB(95, 105, 130),
+		BorderSizePixel = 0,
+		Parent = gearButton,
+	}, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+end
+local musicButton = Ui.button({ Text = "MUSIC ON", Color = Theme.Blue, Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 1 })
+local sfxButton = Ui.button({ Text = "SFX ON", Color = Theme.Blue, Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 2 })
 local music = make("Sound", {
 	Name = "Music",
 	SoundId = Config.Music.Main,
@@ -730,7 +757,19 @@ redeemButton.Activated:Connect(function()
 end)
 codesButton.Activated:Connect(function()
 	Effects.sound("Click")
-	togglePanel(codesPanel)
+	openPanel(codesPanel)
+end)
+
+-- Settings window: music, sound effects and codes.
+local settingsPanel, settingsBody = panel("SETTINGS", Color3.fromRGB(110, 120, 150), 320)
+make("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder, Parent = settingsBody })
+for _, b in { musicButton, sfxButton, codesButton } do
+	b.ZIndex = 10
+	b.Parent = settingsBody
+end
+gearButton.Activated:Connect(function()
+	Effects.sound("Click")
+	togglePanel(settingsPanel)
 end)
 local codeRemote = remotes:WaitForChild("CodeResult") :: RemoteEvent
 codeRemote.OnClientEvent:Connect(function(ok: boolean, message: string)
