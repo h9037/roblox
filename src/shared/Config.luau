@@ -90,6 +90,12 @@ Config.Sounds = {
 	Rebirth = "rbxassetid://74093722719233",
 	NewBest = "rbxassetid://120657237573902",
 }
+-- How loud each sound is (0 to 1). Sounds not listed play at 0.6.
+Config.SoundVolumes = {
+	Perfect = 0.3,
+	Land = 0.3,
+	NewBest = 0.3,
+}
 
 -- Background music. Paste a sound ID like "rbxassetid://1234567890" (from
 -- the Toolbox in Studio: Audio, then Music). Empty = no music.

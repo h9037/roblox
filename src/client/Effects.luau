@@ -24,7 +24,7 @@ local function makeSound(name: string, id: string): Sound
 	local s = Instance.new("Sound")
 	s.Name = "Sfx_" .. name
 	s.SoundId = id
-	s.Volume = 0.6
+	s.Volume = (Config.SoundVolumes :: any)[name] or 0.6
 	s.Parent = SoundService
 	soundCache[name] = s
 	return s
@@ -53,7 +53,7 @@ function Effects.sound(name: string, pitch: number?, volume: number?)
 	end
 	local s = soundCache[name] or makeSound(name, id)
 	s.PlaybackSpeed = pitch or 1
-	s.Volume = volume or 0.6
+	s.Volume = volume or (Config.SoundVolumes :: any)[name] or 0.6
 	s.TimePosition = 0
 	s:Play()
 end

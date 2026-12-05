@@ -1002,7 +1002,7 @@ stateRemote.OnClientEvent:Connect(function(newState)
 			end)
 		end
 		if state.StrengthLevel > oldLevel then
-			Effects.sound("Buy")
+			Effects.sound("Click")
 			Ui.pop(upgradeButton, 0.2)
 			Ui.pop(coinPill, 0.1)
 		end
