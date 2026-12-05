@@ -90,10 +90,17 @@ Config.Sounds = {
 	Rebirth = "rbxassetid://74093722719233",
 	NewBest = "rbxassetid://120657237573902",
 }
--- How loud each sound is (0 to 1). Sounds not listed play at 0.6.
+-- How loud each sound is: 0 = silent, 1 = loudest. Change any number here.
 Config.SoundVolumes = {
-	Perfect = 0.3,
+	Throw = 0.6,
 	Land = 0.3,
+	Perfect = 0.3,
+	Coins = 0.6,
+	Buy = 0.6,
+	Click = 0.6,
+	Error = 0.6,
+	Hatch = 0.6,
+	Rebirth = 0.6,
 	NewBest = 0.3,
 }
 
