@@ -1262,7 +1262,7 @@ local lastResult = 0
 -- Banners and throw results ---------------------------------------------------------------
 
 local bannerToken = 0
-showBanner = function(text: string, color: Color3)
+showBanner = function(text: string, color: Color3, size: number?)
 	bannerToken += 1
 	local token = bannerToken
 	banner.Text = text
@@ -1271,7 +1271,7 @@ showBanner = function(text: string, color: Color3)
 	banner.Rotation = math.random(-6, 6)
 	local s = Ui.scaleOf(banner)
 	s.Scale = 0.3
-	Ui.tween(s, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+	Ui.tween(s, 0.45, { Scale = size or 1 }, Enum.EasingStyle.Back)
 	task.delay(1.3, function()
 		if token == bannerToken then
 			Ui.tween(s, 0.2, { Scale = 0 }).Completed:Wait()
@@ -1310,7 +1310,7 @@ launchedRemote.OnClientEvent:Connect(function(perfect: boolean)
 	Effects.shake(if perfect then 1.2 else 0.5)
 	if perfect then
 		Effects.sound("Perfect")
-		showBanner("PERFECT!", Theme.Yellow)
+		showBanner("PERFECT!", Theme.Yellow, 0.7)
 	end
 end)
 
@@ -1384,7 +1384,9 @@ local lastSent = 0
 -- The needle swings 0 -> 1 -> 0 -> 1 ... while you hold.
 local function meterValue(): number
 	local t = (os.clock() - chargeStart) * Config.MeterSpeed * 2
-	return 1 - math.abs((t % 2) - 1)
+	local p = 1 - math.abs((t % 2) - 1)
+	-- Eased so the needle speeds up as it nears the PERFECT end.
+	return p ^ Config.MeterEase
 end
 
 local function startCharge()

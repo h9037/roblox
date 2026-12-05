@@ -34,7 +34,8 @@ Config.MaxRollTime = 16 -- seconds of rolling before it's scored anyway
 -- The power meter swings up and down while you hold. Let go near the top
 -- for a PERFECT throw: it flies a bit farther and pays a bonus.
 Config.MeterSpeed = 0.9 -- full up-and-down swings per second
-Config.PerfectThreshold = 0.9 -- meter position (0-1) that counts as perfect
+Config.PerfectThreshold = 0.94 -- meter position (0-1) that counts as perfect (top 6%)
+Config.MeterEase = 1.7 -- above 1 = the needle speeds up near the PERFECT end (1 = steady)
 Config.PerfectSpeedBonus = 1.12 -- launch speed multiplier for a perfect throw
 Config.PerfectCoinBonus = 1.5 -- coin multiplier for a perfect throw
 
