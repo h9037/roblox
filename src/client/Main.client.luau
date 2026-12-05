@@ -123,19 +123,17 @@ local menu = make("Frame", {
 	make("UIGridLayout", { CellSize = UDim2.fromOffset(menuCell, menuCell), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local menuSize = UDim2.fromOffset(menuCell, menuCell)
-local shopButton = Ui.button({ Text = "SHOP", Color = Theme.Blue, Size = menuSize, Parent = menu, LayoutOrder = 1 })
-local passButton = Ui.button({ Text = "2x\nCOINS", Color = Theme.Purple, Size = menuSize, Parent = menu, LayoutOrder = 2 })
+local shopButton = Ui.button({ Text = "SHOP", Color = Theme.Blue, Size = menuSize, Parent = menu, LayoutOrder = 2 })
+local passButton = Ui.button({ Text = "2x\nCOINS", Color = Theme.Purple, Size = menuSize, Parent = menu, LayoutOrder = 6 })
 passButton.Visible = Config.GamePasses.DoubleCoins ~= 0
-local autoButton = Ui.button({ Text = "AUTO\nTHROW", Color = Theme.Orange, Size = menuSize, Parent = menu, LayoutOrder = 3 })
-local rebirthButton = Ui.button({ Text = "RE-\nBIRTH", Color = Theme.Pink, Size = menuSize, Parent = menu, LayoutOrder = 4 })
-local dailyButton = Ui.button({ Text = "DAILY\nGIFT", Color = Theme.Green, Size = menuSize, Parent = menu, LayoutOrder = 0 })
+local autoButton = Ui.button({ Text = "AUTO\nTHROW", Color = Theme.Orange, Size = menuSize, Parent = menu, LayoutOrder = 5 })
+local rebirthButton = Ui.button({ Text = "RE-\nBIRTH", Color = Theme.Pink, Size = menuSize, Parent = menu, LayoutOrder = 3 })
+local dailyButton = Ui.button({ Text = "DAILY\nGIFT", Color = Theme.Green, Size = menuSize, Parent = menu, LayoutOrder = 1 })
 local codesButton = Ui.button({ Text = "CODES", Color = Color3.fromRGB(60, 190, 200), Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 3 })
 
--- Settings gear (top right corner): opens a window with the music and
+-- Settings gear (in the left menu): opens a window with the music and
 -- sound switches and the codes button.
-local gearButton = Ui.button({ Text = "", Color = Color3.fromRGB(120, 130, 155), Size = UDim2.fromOffset(56, 56), Parent = gui })
-gearButton.AnchorPoint = Vector2.new(1, 0)
-gearButton.Position = UDim2.new(1, -16, 0, 12)
+local gearButton = Ui.button({ Text = "", Color = Color3.fromRGB(120, 130, 155), Size = menuSize, Parent = menu, LayoutOrder = 4 })
 do
 	-- The gear: four bars crossing make eight teeth, a wheel on top, a hole in the middle.
 	local white = Theme.White
