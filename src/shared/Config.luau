@@ -79,15 +79,16 @@ Config.Zones = {
 -- Built-in Studio sounds so nothing needs uploading. Swap in your own
 -- sound IDs ("rbxassetid://123") from the Creator Store later.
 Config.Sounds = {
-	Throw = "rbxasset://sounds/swoosh.wav",
-	Land = "rbxasset://sounds/electronicpingshort.wav",
-	Perfect = "rbxasset://sounds/electronicpingshort.wav", -- played at a higher pitch
-	Buy = "rbxasset://sounds/electronicpingshort.wav",
-	Click = "rbxasset://sounds/button.wav",
-	Error = "rbxasset://sounds/uuhhh.mp3",
-	Hatch = "rbxasset://sounds/electronicpingshort.wav", -- egg cracks open
-	Rebirth = "rbxasset://sounds/electronicpingshort.wav",
-	NewBest = "rbxasset://sounds/electronicpingshort.wav",
+	Throw = "rbxassetid://9120769331",
+	Land = "rbxassetid://74176996081142", -- first touch down
+	Perfect = "rbxassetid://132381858621446",
+	Coins = "rbxassetid://109742263473623", -- coins paid out when a throw stops
+	Buy = "rbxassetid://134810204798705", -- buying anything
+	Click = "rbxassetid://17815910619",
+	Error = "rbxassetid://2390695935",
+	Hatch = "rbxassetid://131062346522473", -- egg cracks open
+	Rebirth = "rbxassetid://74093722719233",
+	NewBest = "rbxassetid://120657237573902",
 }
 
 -- Background music. Paste a sound ID like "rbxassetid://1234567890" (from

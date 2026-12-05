@@ -651,7 +651,7 @@ for i, u in Config.Upgrades do
 	buy.Activated:Connect(function()
 		local level = state.Upgrades[u.Id] or 0
 		if level < u.Max and state.RebirthTokens >= Config.UpgradeCost(u, level) then
-			Effects.sound("Buy", 1.3)
+			Effects.sound("Buy")
 			Ui.pop(row, 0.08)
 			requestRemote:FireServer("BuyUpgrade", u.Id)
 		else
@@ -776,7 +776,7 @@ codeRemote.OnClientEvent:Connect(function(ok: boolean, message: string)
 	Ui.pop(codeResult, 0.2)
 	if ok then
 		codeBox.Text = ""
-		Effects.sound("Buy", 1.3)
+		Effects.sound("Buy")
 		Effects.coinRain(gui, coinPill, 12)
 	else
 		Effects.sound("Error")
@@ -986,7 +986,7 @@ stateRemote.OnClientEvent:Connect(function(newState)
 	end
 	if not firstState then
 		if state.Rebirths > oldRebirths then
-			Effects.sound("Rebirth", 1.4)
+			Effects.sound("Rebirth")
 			Effects.shake(1.5)
 			task.defer(function()
 				showBanner("REBIRTH " .. state.Rebirths .. "!  +" .. (state.RebirthTokens - oldTokens) .. " TOKENS", Theme.Pink)
@@ -995,20 +995,20 @@ stateRemote.OnClientEvent:Connect(function(newState)
 			oldLevel = state.StrengthLevel -- don't play the upgrade effect for the reset
 		end
 		if oldDailyReady and not state.DailyReady then
-			Effects.sound("Buy", 1.2)
+			Effects.sound("Buy")
 			Effects.coinRain(gui, coinPill, 14)
 			task.delay(0.6, function()
 				Ui.pop(coinPill, 0.2)
 			end)
 		end
 		if state.StrengthLevel > oldLevel then
-			Effects.sound("Buy", 1.3)
+			Effects.sound("Buy")
 			Ui.pop(upgradeButton, 0.2)
 			Ui.pop(coinPill, 0.1)
 		end
 		for id in state.Owned do
 			if not oldOwned[id] then
-				Effects.sound("Buy", 1.5)
+				Effects.sound("Buy")
 				local bought = Config.GetThrowable(id)
 				if bought then
 					showBanner("YOU GOT: " .. bought.Name .. "!", Theme.Yellow)
@@ -1025,7 +1025,7 @@ stateRemote.OnClientEvent:Connect(function(newState)
 			if need > oldBest and need <= state.BestThrow and not state.Owned[item.Id] then
 				task.delay(1.8, function()
 					showBanner("NEW THROWABLE UNLOCKED!", Theme.Blue)
-					Effects.sound("Buy", 1.6)
+					Effects.sound("Buy")
 					Ui.pop(shopButton, 0.2)
 				end)
 				break
@@ -1143,7 +1143,7 @@ task.spawn(function()
 			if not shop.Visible then
 				task.wait(1.5) -- let the throw's own banners finish first
 				showBanner("NEW ITEM IN THE SHOP!", Theme.Blue)
-				Effects.sound("Buy", 1.6)
+				Effects.sound("Buy")
 				Ui.pop(shopButton, 0.2)
 			end
 		end
@@ -1151,10 +1151,10 @@ task.spawn(function()
 end)
 
 launchedRemote.OnClientEvent:Connect(function(perfect: boolean)
-	Effects.sound("Throw", if perfect then 1.2 else 1)
+	Effects.sound("Throw")
 	Effects.shake(if perfect then 1.2 else 0.5)
 	if perfect then
-		Effects.sound("Perfect", 1.8)
+		Effects.sound("Perfect")
 		showBanner("PERFECT!", Theme.Yellow)
 	end
 end)
@@ -1171,7 +1171,7 @@ end)
 landedRemote.OnClientEvent:Connect(function(position: Vector3)
 	Effects.burst(position, false)
 	Effects.shake(0.8)
-	Effects.sound("Land", 0.9)
+	Effects.sound("Land")
 end)
 
 thrownRemote.OnClientEvent:Connect(function(result)
@@ -1181,7 +1181,7 @@ thrownRemote.OnClientEvent:Connect(function(result)
 	Effects.stopFollow(1.2)
 	Effects.burst(result.Position, big)
 	Effects.shake(if big then 2 else 1)
-	Effects.sound("Land", if big then 1.4 else 1.1)
+	Effects.sound("Coins") -- paid for the throw
 	Effects.popup(
 		result.Position,
 		"+$" .. Ui.short(result.Coins),
@@ -1195,11 +1195,11 @@ thrownRemote.OnClientEvent:Connect(function(result)
 	if result.Tokens and result.Tokens > 0 then
 		task.delay(if result.NewBest then 1.8 else 0.4, function()
 			showBanner(("+%d TOKEN%s FOR YOUR NEXT REBIRTH!"):format(result.Tokens, if result.Tokens == 1 then "" else "S"), Theme.Purple)
-			Effects.sound("Buy", 1.7)
+			Effects.sound("Buy")
 		end)
 	end
 	if result.NewBest then
-		Effects.sound("NewBest", 1.5)
+		Effects.sound("NewBest")
 		task.delay(0.3, function()
 			showBanner("NEW BEST! " .. math.floor(result.Distance) .. " studs", Theme.Pink)
 		end)

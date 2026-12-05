@@ -255,7 +255,7 @@ local function playHatch(result: { Egg: string, Pet: string, Uid: number, Equipp
 		local wobble = math.sin(os.clock() * (10 + k * 30)) * (0.1 + k * 0.35)
 		Pets.Place(eggModel, CFrame.Angles(0, 0, wobble))
 		if math.random() < 0.08 + k * 0.1 then
-			Effects.sound("Click", 0.8 + k)
+			Effects.sound("Click")
 		end
 		task.wait()
 	end
@@ -271,7 +271,7 @@ local function playHatch(result: { Egg: string, Pet: string, Uid: number, Equipp
 	eggModel:Destroy()
 	vf:Destroy()
 	local big = def.Rarity == "Legendary" or def.Rarity == "Epic"
-	Effects.sound("Hatch", if big then 1.6 else 1.2)
+	Effects.sound("Hatch")
 	Effects.shake(if big then 2 else 1)
 	local petVf = petViewport(holder, def, 22, true)
 	petVf.Size = UDim2.fromScale(1, 1)
