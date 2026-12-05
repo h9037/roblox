@@ -391,7 +391,7 @@ make("TextLabel", {
 	TextScaled = true,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextColor3 = Theme.White,
-	Text = "THROWABLES",
+	Text = "OBJECTS",
 	ZIndex = 6,
 	Parent = shop,
 }, { Ui.textStroke(3.5) })
@@ -1179,7 +1179,7 @@ stateRemote.OnClientEvent:Connect(function(newState)
 			local need = item.Unlock or 0
 			if need > oldBest and need <= state.BestThrow and not state.Owned[item.Id] then
 				task.delay(1.8, function()
-					showBanner("NEW THROWABLE UNLOCKED!", Theme.Blue)
+					showBanner("NEW OBJECT UNLOCKED!", Theme.Blue)
 					Effects.sound("Buy")
 					Ui.pop(shopButton, 0.2)
 				end)
@@ -1542,7 +1542,7 @@ local function currentTip(): (GuiObject?, string)
 	if state.TotalThrows >= 1 and state.StrengthLevel == 1 and state.Coins >= Config.StrengthCost(1) then
 		return upgradeButton, "Buy STRENGTH to throw farther!"
 	elseif state.StrengthLevel >= 2 and ownsOnlyPebble and state.Coins >= Config.Throwables[2].Price then
-		return shopButton, "New throwable = more coins!"
+		return shopButton, "New object = more coins!"
 	elseif #state.Pets == 0 and state.Coins >= Pets.Eggs[1].Price then
 		return eggsButton, "Hatch a pet to boost coins!"
 	end
