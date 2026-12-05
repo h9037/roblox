@@ -864,6 +864,9 @@ local function onPlayerAdded(player: Player)
 	if Config.StudioTesting(RunService:IsStudio()) then
 		Leaderboard.Remove(player) -- clear any test scores off the real board
 	end
+	if RunService:IsStudio() and data.StrengthLevel < Config.StudioStrength then
+		data.StrengthLevel = math.min(Config.StudioStrength, Config.Strength.MaxLevel)
+	end
 	if RunService:IsStudio() and Config.StudioMaxOut then
 		-- Everything at its best, to see the end game. Studio only.
 		data.Coins = 1e18
